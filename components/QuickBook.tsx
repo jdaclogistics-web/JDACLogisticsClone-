@@ -77,7 +77,9 @@ export const carriers = [
 ];
 // Sample: which transporters pack the goods, and which deliver above the ground floor.
 // To pay is offered only by transporters that have switched it on in their vendor panel (sample list until that flag comes from the API).
-const TOPAY = ["tciexpress", "gati", "dpworld", "delhivery"];
+const TOPAY = ["delhivery", "movin"]; // sample: the real list comes from the vendor panel API
+// To pay is for B2B (cargo) shipments only, and only with transporters that offer it in the vendor panel. Courier (B2C) never has it.
+const canToPay = (c: { id: string; mode: string }) => c.mode !== "courier" && TOPAY.includes(c.id);
 const PACKERS = ["delhivery", "gati", "movin"], FLOORS = ["delhivery", "gati", "movin", "tciexpress", "bluedart"];
 const GST = 0.18, rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
@@ -146,7 +148,7 @@ export default function QuickBook() {
   if (svc.pack) extras.push([`Packaging by transporter · ₹${PACK_PER_KG}/kg`, PACK_PER_KG * bill]);
   if (floors) extras.push([`Floor delivery by transporter · ${floors} × ₹${FLOOR_PER_KG}/kg`, FLOOR_PER_KG * bill * floors]);
   const fees = extras.reduce((n, x) => n + x[1], 0), own = mine.reduce((n, x) => n + x[1], 0);
-  const all = carriers.filter((c) => (c.mode !== "courier" || boxes === 1) && (!svc.pack || PACKERS.includes(c.id)) && (!floors || FLOORS.includes(c.id)) && (pay !== "topay" || TOPAY.includes(c.id))).map((c) => {
+  const all = carriers.filter((c) => (c.mode !== "courier" || boxes === 1) && (!svc.pack || PACKERS.includes(c.id)) && (!floors || FLOORS.includes(c.id)) && (pay !== "topay" || canToPay(c))).map((c) => {
     const m = modes.find((x) => x.id === c.mode)!, list = Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), up = Math.round((list * markup) / 100), off = pay === "prepaid" ? Math.round((list + up) * PREPAID_DISCOUNT) : 0, freight = list + up - off;
     const lines: [string, number][] = [["Base freight", list / (1 + GST)], ["GST 18% (included)", list - list / (1 + GST)], ...(up ? [[`Your markup ${markup > 0 ? "+" : ""}${markup}%`, up] as [string, number]] : []), ...(off ? [[`Prepaid discount ${PREPAID_DISCOUNT * 100}%`, -off] as [string, number]] : []), ...extras, ...mine];
     return { ...c, icon: m.icon, color: m.color, label: m.label, total: freight + fees + own, due: freight + fees - up, pre: freight + fees + own - (off ? 0 : Math.round((list + up) * PREPAID_DISCOUNT)), earn: Math.round(list * FRANCHISE_MARGIN) + up + own, eta: c.days[zone], lines };
@@ -682,7 +684,7 @@ export default function QuickBook() {
           </dl>
           {/* The payment step follows the freight mode: Pay after pickup, Prepaid or To pay. It can be changed here. */}
           <div className="nb-paymode" role="group" aria-label="How the customer pays">
-            {([["later", "Pay after pickup", "Customer pays once picked up"], ["prepaid", "Prepaid", `${PREPAID_DISCOUNT * 100}% off · pays now`], ["topay", "To pay", "Receiver pays at delivery"]] as const).map(([k, l, d]) => <button type="button" key={k} className={pay === k ? "on" : ""} aria-pressed={pay === k} disabled={k === "topay" && !TOPAY.includes(chosen.id)} onClick={() => { setPay(k); setStage("pay"); }}><b>{l}</b><small>{k === "topay" ? (TOPAY.includes(chosen.id) ? `Receiver pays · ${rupee(TO_PAY_CHARGE)} to-pay charge added` : `Not offered by ${fullName(chosen.name)}`) : d}</small></button>)}
+            {([["later", "Pay after pickup", "Customer pays once picked up"], ["prepaid", "Prepaid", `${PREPAID_DISCOUNT * 100}% off · pays now`], ["topay", "To pay", "Receiver pays at delivery"]] as const).map(([k, l, d]) => <button type="button" key={k} className={pay === k ? "on" : ""} aria-pressed={pay === k} disabled={k === "topay" && !canToPay(chosen)} onClick={() => { setPay(k); setStage("pay"); }}><b>{l}</b><small>{k === "topay" ? (canToPay(chosen) ? `B2B only · receiver pays · ${rupee(TO_PAY_CHARGE)} to-pay charge added` : chosen.mode === "courier" ? "Only for B2B cargo shipments" : `Not offered by ${fullName(chosen.name)}`) : d}</small></button>)}
           </div>
           {pay === "topay" && <div className="nb-payopt go"><div><b>Nothing to collect now</b><small>The receiver pays {rupee(chosen.total)} to the transporter at delivery.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To pay at delivery")}>Book shipment</button></p></div>}
           {pay === "later" && <div className="nb-payopt go"><div><b>Nothing to collect now</b><small>{rupee(chosen.total)} shows under Pending payments after pickup, with a payment link to send. Paying now instead saves {rupee(chosen.total - chosen.pre)}.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To collect after pickup")}>Book shipment</button></p></div>}
