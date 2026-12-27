@@ -30,7 +30,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [mini, setMini] = useState(false);
   useEffect(() => { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} }, []);
   const rail = (v: boolean) => { setMini(v); try { localStorage.setItem("jdac-menu", v ? "mini" : "full"); } catch {} };
-  useEffect(() => { setOpen(current); setMenu(false); }, [path, current]);
+  // On every page except the dashboard the menu folds to the icon rail by itself, so the page gets the full width.
+  useEffect(() => { setOpen(current); setMenu(false); if (path !== "/") setMini(true); else { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} } }, [path, current]);
   // The public tracking page is shown without the panel menu or header.
   if (path === "/track") return <>{children}</>;
   return (

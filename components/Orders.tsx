@@ -1,52 +1,48 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronDown, Copy, Download, Plus, Search, Truck } from "lucide-react";
+import { ArrowUpDown, CalendarDays, ChevronDown, Download, EllipsisVertical, ListFilter, Truck, Upload } from "lucide-react";
+import { money } from "@/lib/data";
 import { allPast, type Past } from "@/lib/samples";
-import { csv, rupee } from "@/lib/desk";
 import { useStore } from "./Store";
 
-// All orders booked by this franchise, by stage. Opens on a stage from the dashboard (?status=) or on a search from the header (?q=).
+// Sample orders with a stage each, so the dashboard journey and the header search can open this page on the right list.
 const stageOf = (o: Past, i: number) => (o.status === "Booked" ? (i % 2 ? "Pending Pickup" : "New") : o.status === "In transit" ? (i % 3 === 0 ? "Out For Delivery" : "In Transit") : o.status === "Returned" ? "RTO Delivered" : "Delivered");
-const orders = allPast.map((o, i) => ({ ...o, stage: stageOf(o, i) }));
-const stages = ["All", "New", "Pending Pickup", "In Transit", "Out For Delivery", "Delivered", "RTO Delivered"], tone: Record<string, string> = { New: "info", "Pending Pickup": "warn", "In Transit": "warn", "Out For Delivery": "info", Delivered: "ok", "RTO Delivered": "bad" };
+const orders = allPast.map((o, i) => ({ ...o, stage: stageOf(o, i), type: o.boxes > 1 || o.kg > 20 ? "B2B" : "B2C" }));
 const count = (l: string) => (l === "All" ? orders.length : orders.filter((o) => o.stage === l).length);
+const groups: [string, string[]][] = [["Shipment Booking", ["New"]], ["Shipment Journey", ["Pending Pickup", "In Transit", "Out For Delivery", "Delivered"]], ["NDR Exceptions", ["NDR", "RTO Transit", "RTO Delivered"]], ["View All", ["All", "Cancelled"]]];
+const cols = ["Order Details", "Pickup Details", "Delivery Details", "Package", "Status & Tracking", "Action"];
 
 export default function Orders() {
-  const s = useStore(), [status, setStatus] = useState("All"), [mode, setMode] = useState(""), [q, setQ] = useState(""), [open, setOpen] = useState(""), [more, setMore] = useState(20);
-  useEffect(() => { const u = new URLSearchParams(window.location.search), st = u.get("status"), find = u.get("q"); if (st && stages.includes(st)) setStatus(st); if (find) { setQ(find); setStatus("All"); } }, []);
+  const s = useStore();
+  const [type, setType] = useState("ALL"), [mode, setMode] = useState("ALL"), [status, setStatus] = useState("New"), [q, setQ] = useState("");
+  // Opened from the dashboard or the header search: /all-orders?status=In%20Transit or ?q=AWB
+  useEffect(() => { const u = new URLSearchParams(window.location.search), st = u.get("status"), find = u.get("q"); if (st) setStatus(st); if (find) { setQ(find); setStatus("All"); } }, []);
   const term = q.trim().toLowerCase().replace(/^#/, "");
-  const found = orders.filter((o) => (status === "All" || o.stage === status) && (!mode || o.mode === mode) && (!term || [o.no, o.awb, o.cust, o.mobile, o.to.label, o.to.name, o.to.phone, o.from.city, o.to.city, o.carrier, o.invNo].join(" ").toLowerCase().includes(term)));
-  const total = found.reduce((n, o) => n + o.amount, 0), base = typeof window === "undefined" ? "" : window.location.origin + (process.env.NEXT_PUBLIC_BASE_PATH ?? "");
-  const copyLink = (awb: string) => { const t = `${base}/track/?awb=${awb}`; (navigator.clipboard?.writeText(t) ?? Promise.reject()).then(() => s.say("Tracking link copied. The customer can open it without login."), () => s.say(t)); };
+  const found = orders.filter((o) => (type === "ALL" || o.type === type) && (mode === "ALL" || o.mode.toUpperCase() === mode || (mode === "TRAIN" && o.mode === "Rail")) && (status === "All" || o.stage === status)
+    && [o.no, o.awb, o.cust, o.mobile, o.to.label, o.to.name, o.to.phone, o.from.city, o.to.city].join(" ").toLowerCase().includes(term)), rows = found.slice(0, 25);
+  const Seg = ({ v, set, opts }: { v: string; set: (x: string) => void; opts: string[] }) => <div className="seg">{opts.map((o) => <button key={o} className={o === v ? "on" : ""} onClick={() => set(o)}>{o}</button>)}</div>;
   return (
-    <div className="cu pk">
-      <div className="cu-head"><div><h1>All orders</h1><p>Every shipment booked from your panel. {found.length} shown · {rupee(total)}</p></div><button type="button" className="cu-add ghost" onClick={() => csv("jdac-orders", [["Order", "AWB", "Date", "Customer", "From", "To", "Receiver", "Kg", "Boxes", "Transporter", "Amount", "Payment", "Stage"], ...found.map((o) => [o.no, o.awb, o.date, o.cust, o.from.city, o.to.city, o.to.label, o.kg, o.boxes, o.carrier, o.amount, o.pay, o.stage])])}><Download size={15} />Download</button><Link href="/create-order" className="cu-add"><Plus size={16} />New booking</Link></div>
-      <div className="cu-chips pk-age" role="group" aria-label="Stage">{stages.map((l) => <button type="button" key={l} className={l === status ? "on" : ""} aria-pressed={l === status} onClick={() => { setStatus(l); setMore(20); }}>{l}<i>{count(l)}</i></button>)}</div>
-      <div className="cu-bar">
-        <div className="cu-search"><Search size={16} /><input value={q} onChange={(e) => { setQ(e.target.value); setMore(20); }} placeholder="Search order no., AWB, customer, mobile, receiver, city or transporter" aria-label="Search orders" /></div>
-        <label>Mode<select value={mode} onChange={(e) => setMode(e.target.value)}><option value="">All</option>{[...new Set(orders.map((o) => o.mode))].map((m) => <option key={m}>{m}</option>)}</select></label>
-      </div>
-      <ul className="pk-list">
-        {found.slice(0, more).map((o) => { const on = open === o.awb, [d, m] = o.date.split(" "); return <li key={o.awb} className={on ? "on" : ""}>
-          <button type="button" className="row" aria-expanded={on} onClick={() => setOpen(on ? "" : o.awb)}>
-            <span className="age dt"><b>{d}</b><small>{m}</small></span>
-            <span className="pwho"><b>{o.no} · {o.cust}</b><small>{o.from.city} → {o.to.city} · {o.to.label} · {o.kg} kg · {o.boxes} {o.boxes === 1 ? "box" : "boxes"}</small></span>
-            <span className="car"><Truck size={13} />{o.carrier}</span>
-            <span className="day"><b>{rupee(o.amount)}</b>{o.pay}</span>
-            <i className={"st " + tone[o.stage]}>{o.stage}</i><ChevronDown size={16} className="chev" />
-          </button>
-          {on && <div className="pk-more two">
-            <p><span><b>Pickup</b>{o.from.label} · {o.from.name} · {o.from.phone}<br />{o.from.address}, {o.from.city} {o.from.pin}</span></p>
-            <p><span><b>Delivery</b>{o.to.label} · {o.to.name} · {o.to.phone}<br />{o.to.address}, {o.to.city} {o.to.pin}</span></p>
-            <p><span><b>Shipment</b>AWB {o.awb} · {o.mode} · invoice {o.invNo} · value {rupee(o.value)}{o.items?.length ? " · " + o.items.map((x) => `${x.name} × ${x.qty}`).join(", ") : ""}</span></p>
-            <p><span><b>Status</b>{o.stage}{o.status === "Delivered" ? ` · delivered in ${o.days} days` : ""}</span></p>
-            <div><Link href={`/track/?awb=${o.awb}`} target="_blank">Track</Link><button type="button" onClick={() => copyLink(o.awb)}><Copy size={13} />Copy tracking link</button><Link href={`/create-order?cust=${o.mobile}&from=${o.from.pin}&to=${o.to.pin}&kg=${o.kg}&boxes=${o.boxes}`}>Book again</Link></div>
-          </div>}
-        </li>; })}
-        {!found.length && <li className="cu-empty">No order matches. Try the AWB, the customer's mobile or another stage.</li>}
-      </ul>
-      {found.length > more && <button type="button" className="cu-more" onClick={() => setMore(more + 20)}>Show 20 more · {found.length - more} left</button>}
+    <div className="orders">
+      <div className="obar"><Seg v={type} set={setType} opts={["ALL", "B2C", "B2B"]} /><Seg v={mode} set={setMode} opts={["ALL", "AIR", "SURFACE", "TRAIN", "BUS"]} /><span className="grow" />
+        <button className="btn line" onClick={() => s.sample("Bulk import")}><Upload size={13} />Bulk Import</button><Link href="/bulk-pickup" className="btn line"><Truck size={13} />Bulk Pickup</Link><Link href="/create-order" className="btn navy">+ Add Order</Link></div>
+      <div className="ostatus">{groups.map(([g, items]) => <div key={g}><small>{g}</small><div className="chips">{items.map((l) => <button key={l} className={l === status ? "on" : ""} onClick={() => setStatus(l)}>{l}<i className={l === "New" ? "hot" : ""}>{count(l)}</i></button>)}</div></div>)}</div>
+      <div className="ofilter"><button className="sq" aria-label="Pick dates"><CalendarDays size={14} /></button><button className="drop">ALL TIME <ChevronDown size={12} /></button>
+        <input placeholder="All Orders" aria-label="Order type" className="short" /><input placeholder="Search AWB…" aria-label="Search AWB" /><input placeholder="AWB / Order / Name / Phone…" aria-label="Search orders" value={q} onChange={(e) => setQ(e.target.value)} className="long" />
+        <input placeholder="Carrier…" aria-label="Carrier" /><input placeholder="Pickup…" aria-label="Pickup" /><input placeholder="Delivery…" aria-label="Delivery" /><span className="grow" />
+        <button className="sq" aria-label="More filters"><ListFilter size={15} /></button><button className="sq" aria-label="Download" onClick={() => s.sample("Download")}><Download size={15} /></button></div>
+      <div className="table otable" tabIndex={0}><table>
+        <thead><tr><th><input type="checkbox" aria-label="Select all" /></th>{cols.map((c, i) => <th key={c}>{c}<ArrowUpDown size={11} className={i === 0 ? "hotsort" : ""} /></th>)}</tr></thead>
+        <tbody>{rows.map((o) => <tr key={o.awb}>
+          <td><input type="checkbox" aria-label={"Select " + o.no} /></td>
+          <td><b className="ono">{o.no}</b><small>{o.date}</small><span className="mode">{o.mode.toUpperCase()}</span></td>
+          {[o.from, o.to].map((p, i) => <td key={i}><div className="party"><b>{p.label}</b><em>{p.phone}</em></div><small>{p.name}</small><small>{p.address}</small><strong>{p.city.toUpperCase()}, {p.pin}</strong></td>)}
+          <td><b>{o.boxes} {o.boxes === 1 ? "Box" : "Boxes"} - <span className={o.type === "B2B" ? "b2b" : "b2c"}>({o.type})</span></b><small>Dead wt.: <b>{o.kg}.00 Kg</b></small>
+            <span className="amt">{money(o.amount)} <i className={o.pay === "To pay" ? "cod" : "pre"}>{o.pay}</i></span></td>
+          <td><span className="new">{o.stage}</span><b>{o.carrier}</b><small>AWB: {o.awb}</small>{o.status === "Delivered" && <em className="hub">Delivered in {o.days} days</em>}</td>
+          <td><span className="ship"><button onClick={() => s.sample("Track " + o.no)}>Track</button><button aria-label="More actions" onClick={() => s.sample("More actions")}><EllipsisVertical size={15} /></button></span></td>
+        </tr>)}{!rows.length && <tr><td colSpan={7} className="none">No orders found</td></tr>}{found.length > rows.length && <tr><td colSpan={7} className="none">Showing 25 of {found.length} · search to narrow</td></tr>}</tbody>
+      </table></div>
     </div>
   );
 }

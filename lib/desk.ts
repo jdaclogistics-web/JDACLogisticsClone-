@@ -68,3 +68,12 @@ export const ticketSeed: Ticket[] = ([["TKT-2041", 0, 0, 0, "Open", 1, [["You", 
   const o = allPast[oi * 5 + 3], needs = TICKET_TYPES[g][1];
   return { no, group: TICKET_TYPES[g][0], reason: TICKET_TYPES[g][2][r], awb: needs ? o.awb : "", cust: needs ? o.cust : "", state, on: dayText(T0 - ago * DAY), thread: th.map(([by, text], i) => ({ by, text, at: dayText(T0 - Math.max(0, ago - i) * DAY) })) };
 });
+
+// ---- Pending payments: pay-after-pickup bookings that are picked up but not paid yet, by customer.
+export const dueOrders = allPast.filter((o, i) => o.pay === "Pay after pickup" && o.status !== "Booked" && i % 2 === 0).map((o) => ({ o, age: Math.round((Date.UTC(2026, 11, 27) - o.ts) / DAY) }));
+export const dueByCustomer = sellers.map((c) => { const rows = dueOrders.filter((d) => d.o.cust === c.company); return { c, rows, due: rows.reduce((n, d) => n + d.o.amount, 0), oldest: Math.max(0, ...rows.map((d) => d.age)) }; }).filter((x) => x.rows.length).sort((a, b) => b.due - a.due);
+
+// ---- Links put into every message to a customer: the no-login tracking page and the payment link (sample until billing is connected).
+export const PAY_LINK = "https://rzp.io/l/sample-link";
+export const trackUrl = (awb: string, base: string) => base + "/track/?awb=" + awb;
+export const dueMessage = (x: (typeof dueByCustomer)[number], base: string) => [`Namaste ${x.c.contact},`, `${rupee(x.due)} is pending for ${x.rows.length} JDAC ${x.rows.length === 1 ? "shipment" : "shipments"} picked up from you (pay after pickup):`, ...x.rows.slice(0, 6).map((d) => `• ${d.o.no} · ${d.o.from.city} → ${d.o.to.city} · ${rupee(d.o.amount)} · track: ${trackUrl(d.o.awb, base)}`), x.rows.length > 6 ? `• and ${x.rows.length - 6} more` : "", "", `Pay here: ${PAY_LINK}`, "Thank you. JDAC Logistics · www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
