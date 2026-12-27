@@ -5,6 +5,7 @@ import { ArrowRight, Building2, CircleCheck, CirclePlus, Package, TrainFront, Tr
 import { partner } from "@/lib/brand";
 import { Purse } from "./Shell";
 import QuickBook from "./QuickBook";
+import PickupDesk from "./PickupDesk";
 
 const kpis = [
   { n: 0, label: "Today's Orders", icon: Package, tone: "blue", delta: "+0%" }, { n: 0, label: "In Transit", icon: Truck, tone: "amber", delta: "+0%" },
@@ -29,6 +30,7 @@ export default function Dashboard() {
         <Purse big />
       </div>
       <QuickBook />
+      <PickupDesk />
       <div className="kpis">{kpis.map((k) => <div key={k.label} className="kpi"><span className={"ico " + k.tone}><k.icon size={19} /></span><i className={k.tone === "red" ? "bad" : ""}>{k.delta}</i><b>{k.n}</b><small>{k.label}</small></div>)}</div>
       <div className="promo"><S.icon size={58} strokeWidth={1.6} /><div><b>{S.title}</b><p>{S.text}</p></div><Link href={S.to} className="cta">{S.cta}</Link>
         <div className="dots">{slides.map((x, i) => <button key={x.title} aria-label={x.title} className={i === slide ? "on" : ""} onClick={() => setSlide(i)} />)}</div></div>
