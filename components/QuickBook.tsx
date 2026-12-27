@@ -161,7 +161,7 @@ export default function QuickBook() {
               <label>Invoice value (₹)<input value={f.value} onChange={set("value")} inputMode="numeric" placeholder="0" /></label>
               <label className="wide">Product name (as on invoice)<input value={f.product} onChange={set("product")} placeholder="What is being shipped?" /></label>
               <label>HSN (optional)<input value={f.hsn} onChange={set("hsn")} placeholder="4–8 digits" /></label>
-              <label>E-way bill no.<input value={f.eway} onChange={set("eway")} placeholder="Above ₹50,000" /></label>
+              <label>E-way bill (optional)<input value={f.eway} onChange={set("eway")} placeholder="Can add at pickup" /></label>
               {add.cod && <label className="wide">COD amount to collect (₹)<input value={f.cod} onChange={set("cod")} inputMode="numeric" placeholder="Paid to the customer's bank" /></label>}
             </div>
           </div>
