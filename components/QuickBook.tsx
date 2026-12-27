@@ -25,7 +25,8 @@ type Saved = Addr & { label: string; uses?: number; last?: string; kind?: "picku
 const ADDR_MAX = 50;
 type Row = { l: string; b: string; h: string; q: number };
 type Unit = "CM" | "IN" | "FT";
-const EWAY_ABOVE = 50000; // an e-way bill is required when the invoice value is above this
+const EWAY_ABOVE = 50000; // above this invoice value an e-way bill is required. It does NOT block the booking: it can be added afterwards.
+// If a transporter API refuses a booking without it, make it compulsory here for that transporter.
 const DRAFT = "jdac-booking-draft";
 const noCard = { name: "", address: "", address2: "", pin: "", city: "" };
 const noAddr: Addr = { name: "", phone: "", address: "", pin: "", city: "" };
@@ -43,7 +44,7 @@ const INS = { owner: "Owner", carrier: "Carrier", third: "Third party" } as cons
 // Freight mode. Default is pay after pickup; prepaid gets a discount; to-pay adds the to-pay charge from Other Charges Master (sample value here).
 const PAY = { prepaid: "Prepaid", later: "Pay after pickup", topay: "To pay" } as const, PREPAID_DISCOUNT = 0.05, TO_PAY_CHARGE = 50;
 const TO_CM: Record<Unit, number> = { CM: 1, IN: 2.54, FT: 30.48 };
-// Franchise earns 1% of the freight (franchise staff are on payroll).
+// Franchise earns 1% of the freight for now (franchise staff are on payroll). The percentage will be set from the admin panel.
 export const FRANCHISE_MARGIN = 0.01;
 const PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
 
@@ -239,7 +240,7 @@ export default function QuickBook() {
   const fileRefClear = () => { if (file.current) file.current.value = ""; };
   const confirm = () => {
     const bad = (a: Addr) => !a.name.trim() || a.phone.replace(/\D/g, "").length < 10 || !a.address.trim();
-    const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : pend.pk ? "Verify and save the pickup address read from the invoice" : pend.dl ? "Verify and save the delivery address read from the invoice" : !items.some((x) => x.name.trim()) ? "Add at least one product" : value > EWAY_ABOVE && !ewayLater && f.eway.replace(/\D/g, "").length < 12 ? `Invoice value is above ${rupee(EWAY_ABOVE)}: enter the 12-digit e-way bill number, or choose At pickup` : "";
+    const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : pend.pk ? "Verify and save the pickup address read from the invoice" : pend.dl ? "Verify and save the delivery address read from the invoice" : !items.some((x) => x.name.trim()) ? "Add at least one product" : "";
     if (missing) return s.say(missing + " to book.");
     setStage("pay"); setTimeout(() => payRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
@@ -539,7 +540,7 @@ export default function QuickBook() {
             <b>{quoted.length ? `${quoted.length} selected` : "Tick transporters below"}</b>
             {quoted.length > 0 ? <><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer">WhatsApp</a><button type="button" onClick={() => setMailBox({ subject: "JDAC freight quotation", body: plain(quoteText) })}>Email</button><button type="button" onClick={() => copy("q", quoteText)}>{copied === "q" ? `Copied ${quoted.length} ✓` : "Copy"}</button></> : <small>{cust ? `Quote goes to ${cust.name}` : "Choose a customer to send on WhatsApp directly"}</small>}
             <button type="button" className="x" aria-label="Close quotation" onClick={() => { setQuote(false); setQsel(null); }}><X size={15} /></button>
-            <label className={myPhone.trim() ? "nb-qphone" : "nb-qphone need"}>Contact number on the quotation<input value={myPhone} onChange={(e) => savePhone(e.target.value)} inputMode="tel" placeholder="Number customers should call" /></label>
+            <label className={myPhone.trim() ? "nb-qphone" : "nb-qphone need"}>JDAC contact number on the quotation<input value={myPhone} onChange={(e) => savePhone(e.target.value)} inputMode="tel" placeholder="JDAC company number" /></label>
           </div>}
           {!(chosen && !done) && !quote && <div className="nb-modes"><button type="button" className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>All{ready && <i>{all.length}</i>}</button>
             {modes.filter((m) => carriers.some((c) => c.mode === m.id)).map((m) => { const n = all.filter((r) => r.mode === m.id).length; return <button type="button" key={m.id} className={filter === m.id ? "on" : ""} disabled={ready && !n} onClick={() => setFilter(m.id)}><m.icon size={14} style={{ color: filter === m.id ? "#fff" : m.color }} />{m.label}{ready && <i>{n}</i>}</button>; })}</div>}
@@ -590,8 +591,8 @@ export default function QuickBook() {
               {invNow && <div className="nb-grid">
               <label>Invoice or order no.<span className="nb-auto"><input value={f.invNo} onChange={set("invNo")} placeholder="Either number" /><button type="button" onClick={() => auto("ord")}><Sparkles size={13} />Auto</button></span></label>
               <label>Invoice value (₹){priced && <i>Auto · qty × rate</i>}<input value={f.value} onChange={set("value")} readOnly={priced} className={priced ? "auto" : ""} inputMode="numeric" placeholder="0" /></label>
-              <div className={value > EWAY_ABOVE ? "wide nb-eway must" : "wide nb-eway"}><span>E-way bill{value > EWAY_ABOVE && <em>Required · invoice above {rupee(EWAY_ABOVE)}</em>}<Seg v={ewayLater ? "At pickup" : "Now"} opts={["Now", "At pickup"]} on={(o) => setEwayLater(o === "At pickup")} /></span>
-                {ewayLater ? <small>{value > EWAY_ABOVE ? "E-way bill is required for this invoice. The pickup will not move without it: the customer must give the number at pickup." : "The customer gives the e-way bill number at pickup."}</small> : <input value={f.eway} onChange={set("eway")} inputMode="numeric" placeholder="E-way bill number" aria-label="E-way bill number" />}</div>
+              <div className={value > EWAY_ABOVE ? "wide nb-eway must" : "wide nb-eway"}><span>E-way bill{value > EWAY_ABOVE && <em>Required · invoice above {rupee(EWAY_ABOVE)} · can be added later</em>}<Seg v={ewayLater ? "At pickup" : "Now"} opts={["Now", "At pickup"]} on={(o) => setEwayLater(o === "At pickup")} /></span>
+                {ewayLater ? <small>{value > EWAY_ABOVE ? "E-way bill is required for this invoice. You can book now and add the number afterwards, before the pickup." : "The customer gives the e-way bill number at pickup."}</small> : <input value={f.eway} onChange={set("eway")} inputMode="numeric" placeholder="E-way bill number" aria-label="E-way bill number" />}</div>
               <div className="wide nb-tid"><small>Transporter ID for the e-way bill · {chosen.name}</small>
                 {tid ? <><code>{tid}</code><button type="button" onClick={() => copy("tid", tid)}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\n${chosen.name}: ${tid}`)} target="_blank" rel="noreferrer"><Send size={13} />Send</a></> : <b>ID not added for this transporter yet</b>}<button type="button" className="all" onClick={() => setIdsOpen(true)}>All IDs</button></div>
               {svc.cod && <label className="wide">COD amount to collect (₹)<input value={f.cod} onChange={set("cod")} inputMode="numeric" placeholder="Paid to the customer's bank" /></label>}
