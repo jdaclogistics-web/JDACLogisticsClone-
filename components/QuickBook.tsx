@@ -10,12 +10,19 @@ import { useStore } from "./Store";
 // Everything here is sample data. Connect customer search, places, rates, invoice reading and booking to your API.
 
 type City = (typeof cities)[number];
-type Addr = { name: string; phone: string; address: string; pin: string; city: string };
+type Addr = { name: string; phone: string; address: string; address2?: string; pin: string; city: string };
 type Cust = { name: string; mobile: string };
+type Saved = Addr & { label: string };
+// Carrier APIs limit each address line. Sample limit; set it to the real API limit.
+const ADDR_MAX = 50;
 type Row = { l: string; b: string; h: string; q: number };
 type Unit = "CM" | "IN" | "FT";
 const noAddr: Addr = { name: "", phone: "", address: "", pin: "", city: "" };
-const blank = { invNo: "", value: "", product: "", hsn: "", eway: "", cod: "" };
+const blank = { invNo: "", value: "", eway: "", cod: "" };
+type Item = { name: string; qty: string; hsn: string };
+const oneItem: Item[] = [{ name: "", qty: "1", hsn: "" }];
+// Sample lines an invoice reader would return.
+const sampleItems: Item[] = [["Mango pickle jar 1 kg", "24", "2001"], ["Lemon pickle jar 500 g", "36", "2001"], ["Mixed pickle jar 1 kg", "12", "2001"], ["Garlic chutney 200 g", "48", "2103"], ["Papad pack 250 g", "40", "1905"], ["Gift hamper box", "6", "4819"]].map(([name, qty, hsn]) => ({ name, qty, hsn }));
 const noSvc = { cod: false, appt: false, carrier: false, pack: false };
 // Freight mode. Default is pay after pickup; prepaid gets a discount; to-pay adds the to-pay charge from Other Charges Master (sample value here).
 const PAY = { prepaid: "Prepaid", later: "Pay after pickup", topay: "To pay" } as const, PREPAID_DISCOUNT = 0.05, TO_PAY_CHARGE = 50;
@@ -33,12 +40,12 @@ const modes = [
 
 export default function QuickBook() {
   const s = useStore(), file = useRef<HTMLInputElement>(null), bookRef = useRef<HTMLDivElement>(null);
-  const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [listOpen, setListOpen] = useState(false), [adding, setAdding] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", gst: "" });
+  const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [listOpen, setListOpen] = useState(false), [adding, setAdding] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", a1: "", a2: "", gst: "" });
   const [from, setFrom] = useState<City | null>(null), [to, setTo] = useState<City | null>(null), [q, setQ] = useState("");
   const [sheet, setSheet] = useState<"" | "from" | "to" | "dims" | "svc">(""), [edit, setEdit] = useState<"" | "kg" | "boxes">("");
   const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0);
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState("");
-  const [f, setF] = useState(blank), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false);
+  const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   const boxes = rows.reduce((t, r) => t + r.q, 0);
@@ -61,7 +68,7 @@ export default function QuickBook() {
   };
   const register = () => {
     if (!nu.name.trim() || nu.mobile.replace(/\D/g, "").length !== 10) return s.say("Enter the customer name and a 10-digit mobile number.");
-    setCust({ name: nu.name.trim(), mobile: nu.mobile }); setPk({ ...pk, name: nu.name.trim(), phone: nu.mobile }); setAdding(false); s.sample("Add customer");
+    setCust({ name: nu.name.trim(), mobile: nu.mobile }); setPk({ ...pk, name: nu.name.trim(), phone: nu.mobile, address: nu.a1.trim(), address2: nu.a2.trim(), pin: pk.pin || from?.pin || "", city: pk.city || from?.city || "" }); if (nu.a1.trim()) setPkNew(true); setAdding(false); s.sample("Add customer");
   };
   const place = (c: City) => { setQ(""); if (sheet === "from") { setPk(noAddr); setPkNew(false); } else { setDl(noAddr); setDlNew(false); } if (sheet === "from") { setFrom(c); setSheet(to ? "" : "to"); } else { setTo(c); setSheet(""); } setDone(false); };
   const book = (id: string) => { setPick(id); setDone(false); if (!pk.address && savedPk[0]) setPk(savedPk[0]); else if (!pk.pin && from) setPk({ ...pk, pin: from.pin, city: from.city }); if (!dl.pin && to) setDl({ ...dl, pin: to.pin, city: to.city }); setTimeout(() => bookRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
@@ -70,42 +77,49 @@ export default function QuickBook() {
     const a = sellers[1], b = sellers[7];
     setCust({ name: a.company, mobile: a.mobile }); const ca = cities.find((c) => c.city === a.city), cb = cities.find((c) => c.city === b.city); setFrom(ca ? { ...ca, pin: a.pin } : null); setTo(cb ? { ...cb, pin: b.pin } : null);
     setPk({ name: a.contact, phone: a.mobile, address: a.address, pin: a.pin, city: a.city }); setDl({ name: b.contact, phone: b.mobile, address: b.address, pin: b.pin, city: b.city });
-    setMiss({ kg: true, boxes: true }); setInvOpen(true); setEdit(""); setPick(""); setF({ ...blank, invNo: "INV-1042", value: "45000", product: "Mango pickle jars, 1 kg (packed)", hsn: "2001" });
+    setMiss({ kg: true, boxes: true }); setInvOpen(true); setEdit(""); setPick(""); setF({ ...blank, invNo: "INV-1042", value: "45000" }); setItems(sampleItems);
     setFromInvoice(true); setDone(false); setAdding(false); setSheet(""); if (file.current) file.current.value = "";
     s.say("Sample invoice read. Pickup and delivery pincodes filled; check weight and boxes.");
   };
   const confirm = () => {
     const bad = (a: Addr) => !a.name.trim() || a.phone.replace(/\D/g, "").length < 10 || !a.address.trim();
-    const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : !f.product.trim() ? "Enter the product name" : "";
+    const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : !items.some((x) => x.name.trim()) ? "Add at least one product" : "";
     if (missing) return s.say(missing + " to book.");
     setDone(true); s.sample("Book shipment");
   };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setSort("cheap"); setFilter("all"); setPick(""); setF(blank); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setSort("cheap"); setFilter("all"); setPick(""); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
+  const item = (i: number, patch: Partial<Item>) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const Seg = ({ v, opts, on }: { v: string; opts: string[]; on: (x: string) => void }) => <div className="nb-seg" role="group">{opts.map((o) => <button type="button" key={o} className={o === v ? "on" : ""} aria-pressed={o === v} onClick={() => on(o)}>{o}</button>)}</div>;
   const Toggle = ({ title, note, k, opts }: { title: string; note: string; k: keyof typeof noSvc; opts: [string, string] }) => <div className="nb-svc"><div><b>{title}</b><small>{note}</small></div><Seg v={opts[svc[k] ? 1 : 0]} opts={opts} on={(o) => setSvc({ ...svc, [k]: o === opts[1] })} /></div>;
   // Saved addresses for the chosen pincode/city. Sample: the customer's own address and the franchise stores for pickup, earlier receivers for delivery.
-  type Saved = Addr & { label: string };
   const mine = cust ? sellers.find((x) => x.company === cust.name) : undefined;
   const savedPk: Saved[] = from ? [...(mine && mine.city === from.city ? [{ label: mine.company, name: mine.contact, phone: mine.mobile, address: mine.address, pin: mine.pin, city: mine.city }] : []),
     ...warehouses.filter((w) => w.city === from.city && w.pin).map((w) => ({ label: `${w.name} (drop at store)`, name: w.owner, phone: w.phone, address: w.line.split(",").slice(0, 2).join(","), pin: w.pin, city: w.city }))] : [];
   const savedDl: Saved[] = to ? sellers.filter((x) => x.city === to.city && x.company !== cust?.name).slice(0, 3).map((x) => ({ label: x.company, name: x.contact, phone: x.mobile, address: x.address, pin: x.pin, city: x.city })) : [];
-  const addr = (title: string, a: Addr, setA: (x: Addr) => void, saved: Saved[], c: City | null, isNew: boolean, setNew: (v: boolean) => void) => {
-    const picked = saved.find((o) => o.address === a.address && o.phone === a.phone), form = isNew || !saved.length || (!picked && !!a.address);
+  const addr = (title: string, a: Addr, setA: (x: Addr) => void, base: Saved[], c: City | null, isNew: boolean, setNew: (v: boolean) => void, extra: Saved[], setExtra: (x: Saved[]) => void) => {
+    const saved = [...extra.filter((o) => !c || o.city === c.city), ...base], picked = saved.find((o) => o.address === a.address && o.phone === a.phone), form = isNew || !saved.length;
+    const save = () => {
+      if (!a.name.trim() || a.phone.replace(/\D/g, "").length !== 10 || !a.address.trim()) return s.say("Enter full name, a 10-digit mobile number and address line 1.");
+      setExtra([{ ...a, label: a.name.trim() }, ...extra.filter((o) => o.address !== a.address)]); setNew(false);
+    };
     return (
       <div className="nb-box"><h3>{title}{c && <em>{c.city} · {a.pin || c.pin}</em>}</h3>
-        {saved.length > 0 && <div className="nb-saved" role="radiogroup" aria-label={`Saved ${title.toLowerCase()}`}>
+        {!form && <div className="nb-saved" role="radiogroup" aria-label={`Saved ${title.toLowerCase()}`}>
           <small>Saved addresses in {c?.city}</small>
-          {saved.map((o) => <button type="button" key={o.label} role="radio" aria-checked={picked === o && !isNew} className={picked === o && !isNew ? "on" : ""} onClick={() => { setA(o); setNew(false); }}><i /><span><b>{o.label}</b><small>{o.name} · {o.phone}</small><small>{o.address}, {o.city} {o.pin}</small></span></button>)}
-          <button type="button" role="radio" aria-checked={form} className={form ? "on add" : "add"} onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><i /><span><b>+ Add new address</b></span></button>
+          {saved.map((o) => <button type="button" key={o.label + o.address} role="radio" aria-checked={picked === o} className={picked === o ? "on" : ""} onClick={() => setA(o)}><i /><span><b>{o.label}</b><small>{o.name} · {o.phone}</small><small>{[o.address, o.address2].filter(Boolean).join(", ")}, {o.city} {o.pin}</small></span></button>)}
+          <button type="button" className="add" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><Plus size={16} /><b>Add new address</b></button>
         </div>}
         {form && <div className="nb-grid">
-          <label>Contact name<input value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Full name" /></label>
-          <label>Mobile<input value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} inputMode="numeric" placeholder="10-digit mobile" /></label>
-          <label className="wide">Address<input value={a.address} onChange={(e) => setA({ ...a, address: e.target.value })} placeholder="Building, street, area" /></label>
-          <label>Pincode<input value={a.pin} onChange={(e) => setA({ ...a, pin: e.target.value })} inputMode="numeric" placeholder="6 digits" /></label>
+          <div className="wide nb-formhead"><b>New address</b>{saved.length > 0 && <button type="button" onClick={() => { setNew(false); setA(saved[0]); }}>‹ Saved addresses ({saved.length})</button>}</div>
+          <label>Full name<input autoFocus={isNew} value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Contact person" /></label>
+          <label>Mobile number<input value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="10-digit mobile" /></label>
+          <label className="wide">Address line 1<i>{a.address.length}/{ADDR_MAX}</i><input value={a.address} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, address: e.target.value })} placeholder="Shop / flat no., building" /></label>
+          <label className="wide">Address line 2 (optional)<i>{(a.address2 ?? "").length}/{ADDR_MAX}</i><input value={a.address2 ?? ""} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, address2: e.target.value })} placeholder="Street, area, landmark" /></label>
+          <label>Pincode<input value={a.pin} onChange={(e) => setA({ ...a, pin: e.target.value.replace(/\D/g, "").slice(0, 6) })} inputMode="numeric" placeholder="6 digits" /></label>
           <label>City<input value={a.city} onChange={(e) => setA({ ...a, city: e.target.value })} placeholder="City" /></label>
+          <button type="button" className="nb-navy wide" onClick={save}>Save address</button>
         </div>}
       </div>
     );
@@ -135,10 +149,13 @@ export default function QuickBook() {
               </div>
               <button type="button" className="nb-plus" aria-label="New walk-in customer" title="New walk-in customer" aria-expanded={adding} onClick={() => { setAdding(!adding); setListOpen(false); }}><Plus size={19} /></button>
               {adding && <div className="nb-new">
-                <input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="Customer / business name" aria-label="Customer or business name" />
-                <input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value })} inputMode="numeric" placeholder="10-digit mobile" aria-label="Mobile number" />
+                <input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="Full name / business name" aria-label="Full name or business name" />
+                <input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value })} inputMode="numeric" placeholder="Mobile number" aria-label="Mobile number" />
                 <input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value })} placeholder="GSTIN (optional)" aria-label="GSTIN, optional" />
-                <button type="button" className="nb-navy" onClick={register}>Add customer</button>
+                <input className="span" maxLength={ADDR_MAX} value={nu.a1} onChange={(e) => setNu({ ...nu, a1: e.target.value })} placeholder="Address line 1 — shop / flat no., building" aria-label="Address line 1" />
+                <input className="span" maxLength={ADDR_MAX} value={nu.a2} onChange={(e) => setNu({ ...nu, a2: e.target.value })} placeholder="Address line 2 — street, area, landmark (optional)" aria-label="Address line 2, optional" />
+                <span className="span head">New walk-in customer</span>
+                <button type="button" className="nb-navy span" onClick={register}>Add customer</button>
               </div>}
             </div>
 
@@ -238,14 +255,23 @@ export default function QuickBook() {
         <div className="nb-bhead"><b>Book · {chosen.name}</b><small>{cust ? `For ${cust.name}` : "Choose the customer at the top"}</small>
           {fromInvoice ? <span className="nb-tag">Filled from invoice — please verify</span> : <button type="button" className="nb-ghost" onClick={() => file.current?.click()}><FileUp size={15} />Upload invoice to auto-fill</button>}</div>
         <div className="nb-three3">
-          {addr("Pickup address", pk, setPk, savedPk, from, pkNew, setPkNew)}
-          {addr("Delivery address", dl, setDl, savedDl, to, dlNew, setDlNew)}
+          {addr("Pickup address", pk, setPk, savedPk, from, pkNew, setPkNew, morePk, setMorePk)}
+          {addr("Delivery address", dl, setDl, savedDl, to, dlNew, setDlNew, moreDl, setMoreDl)}
           <div className="nb-box"><h3>Invoice details</h3><div className="nb-grid">
             <label>Invoice no.<input value={f.invNo} onChange={set("invNo")} placeholder="INV-0001" /></label>
             <label>Invoice value (₹)<input value={f.value} onChange={set("value")} inputMode="numeric" placeholder="0" /></label>
-            <label className="wide">Product name (as on invoice)<input value={f.product} onChange={set("product")} placeholder="What is being shipped?" /></label>
-            <label>HSN (optional)<input value={f.hsn} onChange={set("hsn")} placeholder="4–8 digits" /></label>
-            <label>E-way bill (optional)<input value={f.eway} onChange={set("eway")} placeholder="Can add at pickup" /></label>
+            <div className="wide nb-items">
+              <div className="head"><b>Products <i>{items.filter((x) => x.name.trim()).length}</i></b><small>{items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs in total</small></div>
+              <div className="cols" aria-hidden="true"><span>Product name</span><span>Qty</span><span>HSN</span><span /></div>
+              <div className="list">{items.map((x, i) => <div key={i} className="item">
+                <input value={x.name} onChange={(e) => item(i, { name: e.target.value })} placeholder="What is being shipped?" aria-label={`Product ${i + 1} name`} />
+                <input value={x.qty} onChange={(e) => item(i, { qty: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="1" aria-label={`Product ${i + 1} quantity`} />
+                <input value={x.hsn} onChange={(e) => item(i, { hsn: e.target.value })} inputMode="numeric" placeholder="Optional" aria-label={`Product ${i + 1} HSN`} />
+                <button type="button" aria-label={`Remove product ${i + 1}`} disabled={items.length === 1} onClick={() => setItems(items.filter((_, j) => j !== i))}><X size={14} /></button>
+              </div>)}</div>
+              <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "" }])}>+ Add product</button>
+            </div>
+            <label className="wide">E-way bill (optional)<input value={f.eway} onChange={set("eway")} placeholder="Can add at pickup" /></label>
             {svc.cod && <label className="wide">COD amount to collect (₹)<input value={f.cod} onChange={set("cod")} inputMode="numeric" placeholder="Paid to the customer's bank" /></label>}
           </div></div>
         </div>

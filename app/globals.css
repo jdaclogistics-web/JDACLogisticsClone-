@@ -407,3 +407,15 @@ main { padding-top: 18px; } .bar { height: 60px; }
 
 .nb-invline { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: #e7f6f0; color: #0b5e45; font: 600 12.5px var(--head); } .nb-invline svg { flex: none; } .nb-invline span { flex: 1; min-width: 0; } .nb-invline em { color: #a33a10; } .nb-invline button { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: #0b5e45; }
 .nb-tile.need b { color: var(--ink); }
+
+.nb-items { display: grid; gap: 6px; } .nb-items .head { display: flex; align-items: baseline; justify-content: space-between; } .nb-items .head b { font: 700 13px var(--head); color: var(--ink); } .nb-items .head i { font: 700 11px var(--head); font-style: normal; background: #eef2fb; color: var(--jb); padding: 1px 7px; border-radius: 8px; margin-left: 4px; }
+.nb-items .cols, .nb-items .item { display: grid; grid-template-columns: minmax(0, 1fr) 52px 76px 26px; gap: 6px; align-items: center; } .nb-items .cols span { font: 700 9.5px var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--mut); }
+.nb-items .list { display: grid; gap: 5px; max-height: 196px; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; } .nb .nb-items .item input { height: 34px !important; padding: 0 8px !important; font-size: 13px !important; border-radius: 8px !important; } .nb .nb-items .item input:nth-child(2) { text-align: center; }
+.nb-items .item button { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--mut); } .nb-items .item button:hover:not(:disabled) { background: #fde8e8; color: #b42318; } .nb-items .item button:disabled { opacity: .3; } .nb-items .nb-addrow { min-height: 36px; }
+
+.nb-new .span { grid-column: 1 / -1; } .nb-new .head { order: -1; font: 700 12px var(--head); color: var(--ink); } .nb-new { padding: 10px; border: 1px solid var(--jb); border-radius: 12px; background: #fafbfe; }
+
+.nb-saved .add { justify-content: center; align-items: center; gap: 6px; color: var(--jb); min-height: 42px; } .nb-saved .add b { display: inline; }
+.nb-formhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .nb-formhead b { font: 700 13px var(--head); color: var(--ink); } .nb-formhead button { font: 700 12px var(--head); color: var(--jb); min-height: 32px; padding: 0 8px; border-radius: 8px; } .nb-formhead button:hover { background: #eef2fb; }
+.nb-grid label { position: relative; } .nb-grid label i { position: absolute; right: 0; top: 0; font: 600 11px var(--head); font-style: normal; color: var(--mut); } .nb-grid .nb-navy.wide { grid-column: span 2; }
+.nb-new input[maxlength] { }
