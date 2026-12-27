@@ -40,14 +40,25 @@ const volRules: [string, number, string][] = [["Courier", 5000, "Single box"], [
 const CM = { CM: 1, IN: 2.54, FT: 30.48 } as const;
 function Volumetric() {
   const [f, setF] = useState({ l: "60", b: "40", h: "40", q: "5", kg: "50" }), [unit, setUnit] = useState<keyof typeof CM>("CM");
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const cm3 = (+f.l || 0) * (+f.b || 0) * (+f.h || 0) * CM[unit] ** 3 * Math.max(1, +f.q || 1), kg = +f.kg || 0;
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value.replace(/[^0-9.]/g, "") });
+  const q = Math.max(1, +f.q || 1), cm = [+f.l || 0, +f.b || 0, +f.h || 0].map((x) => Math.round(x * CM[unit] * 10) / 10), cm3 = cm[0] * cm[1] * cm[2] * q, kg = +f.kg || 0, ok = cm3 > 0;
   return (
     <section className="db-card db-vol">
-      <header><div><h2>Volumetric weight</h2><p>Length × breadth × height ÷ divisor. You pay for whichever is higher: actual or volumetric.</p></div>
+      <header><div><h2>Volumetric weight calculator</h2><p>Enter one box size and the number of boxes. The transporter charges on whichever is higher: actual weight or volumetric weight.</p></div>
         <span className="units" role="group" aria-label="Unit">{(Object.keys(CM) as (keyof typeof CM)[]).map((u) => <button type="button" key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => setUnit(u)}>{u}</button>)}</span></header>
-      <div className="body"><div className="in"><label>Length<input value={f.l} onChange={set("l")} inputMode="decimal" /></label><i>×</i><label>Breadth<input value={f.b} onChange={set("b")} inputMode="decimal" /></label><i>×</i><label>Height<input value={f.h} onChange={set("h")} inputMode="decimal" /></label><label>Boxes<input value={f.q} onChange={set("q")} inputMode="numeric" /></label><label>Actual kg<input value={f.kg} onChange={set("kg")} inputMode="decimal" /></label></div>
-      <ul>{volRules.map(([name, div, note]) => { const v = Math.round((cm3 / div) * 100) / 100, pay = Math.max(kg, v); return <li key={name} className={v > kg ? "hot" : ""}><b>{name}</b><small>{note} · ÷ {div}</small><span>Volumetric <strong>{v} kg</strong></span><em>You pay for {pay} kg</em></li>; })}</ul></div>
+      <div className="vol-in">
+        <label>Length ({unit.toLowerCase()})<input value={f.l} onChange={set("l")} inputMode="decimal" /></label><i>×</i>
+        <label>Breadth ({unit.toLowerCase()})<input value={f.b} onChange={set("b")} inputMode="decimal" /></label><i>×</i>
+        <label>Height ({unit.toLowerCase()})<input value={f.h} onChange={set("h")} inputMode="decimal" /></label><i>×</i>
+        <label>Boxes<input value={f.q} onChange={set("q")} inputMode="numeric" /></label>
+        <label className="act">Actual weight, all boxes (kg)<input value={f.kg} onChange={set("kg")} inputMode="decimal" /></label>
+      </div>
+      {unit !== "CM" && ok && <p className="vol-cm">In centimetres: {cm[0]} × {cm[1]} × {cm[2]} cm per box. Transporters take sizes in cm.</p>}
+      <ul className="vol-out">{volRules.map(([name, div, note]) => { const v = Math.round((cm3 / div) * 100) / 100, pay = Math.max(kg, v), top = Math.max(pay, 1), vol = v > kg; return <li key={name} className={vol ? "hot" : ""}>
+        <div className="hd"><b>{name}</b><small>{note}</small></div>
+        <div className="bars"><span>Actual</span><i><em style={{ width: (kg / top) * 100 + "%" }} /></i><strong>{kg} kg</strong><span>Volumetric</span><i><em className="v" style={{ width: (v / top) * 100 + "%" }} /></i><strong>{v} kg</strong></div>
+        <div className="res"><small>Charged on</small><b>{pay} kg</b><em>{!ok ? "enter the box size" : vol ? "volumetric is higher" : "actual is higher"}</em></div>
+        <p>{cm[0]} × {cm[1]} × {cm[2]} cm × {q} {q === 1 ? "box" : "boxes"} ÷ {div}</p></li>; })}</ul>
     </section>
   );
 }
@@ -123,11 +134,7 @@ export default function Dashboard() {
         <header><div><h2>Shipment journey</h2><p>{label}{cust ? " · " + cust : ""} · tap a stage to open those orders</p></div><Link href={"/all-orders" + (cust ? "?q=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
         <ol>{journey.map((j, i) => <li key={j.l}><Link href={"/all-orders?status=" + encodeURIComponent(j.st) + q} style={{ color: j.c }}><span className="ic"><j.I size={17} /></span><b>{j.n}</b><small>{j.l}</small><i><em style={{ width: Math.max(6, (j.n / top) * 100) + "%" }} /></i></Link>{i < journey.length - 1 && <ChevronRight size={16} className="arr" aria-hidden="true" />}</li>)}</ol>
       </section>
-      <PickupDesk aside={<Promo />} cust={cust} />
-      <div className="db-two">
-        <LatestOrders cust={cust} />
-        <TransporterIds />
-      </div>
+      <PickupDesk cust={cust} below={<><LatestOrders cust={cust} /><Promo /></>} aside={<TransporterIds />} />
       <Volumetric />
     </div>
   );

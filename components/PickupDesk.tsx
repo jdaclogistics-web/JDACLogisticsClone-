@@ -23,7 +23,7 @@ const rupee = (n: number) => "₹" + n.toLocaleString("en-IN");
 const wa = (mobile: string, text: string) => `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}`;
 const KEY = "jdac-morning-report";
 
-export default function PickupDesk({ aside, cust = "" }: { aside?: ReactNode; cust?: string }) {
+export default function PickupDesk({ aside, below, cust = "" }: { aside?: ReactNode; below?: ReactNode; cust?: string }) {
   const base = useBase();
   const [list, setList] = useState(seed), [filter, setFilter] = useState(-1), [open, setOpen] = useState(""), [tab, setTab] = useState(0), [mail, setMail] = useState(false);
   const [set, setSet] = useState({ on: true, time: "8:00 AM", email: "", whatsapp: true });
@@ -53,6 +53,7 @@ export default function PickupDesk({ aside, cust = "" }: { aside?: ReactNode; cu
 
   return (
     <div className="pd">
+      <div className="pd-main">
       <section className="pd-card">
         <header>
           <div><h2>Pickups</h2><p><b className="ok">{picked} picked up</b> · <b className="warn">{waiting.length} pending</b> · status comes from the transporter</p></div>
@@ -81,6 +82,8 @@ export default function PickupDesk({ aside, cust = "" }: { aside?: ReactNode; cu
           {!shown.length && <li className="empty">{waiting.length ? "No pickups in this age group." : "All pickups are done. Nothing is waiting."}</li>}
         </ul>
       </section>
+      {below}
+      </div>
 
       <div className="pd-side">
       <section className="pd-card">
