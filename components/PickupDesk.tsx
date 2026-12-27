@@ -6,22 +6,12 @@ import { partner } from "@/lib/brand";
 import { sellers } from "@/lib/data";
 import { codByCustomer } from "@/lib/cod";
 import { ageText, bucketOf, buckets, morningReport } from "@/lib/morningReport";
+import { pendingSeed, pickupTotals, type Pending } from "@/lib/pickups";
 import Modal from "./Modal";
 
-// Sample pickups and follow-ups. Replace with the franchise's real bookings from the API.
-type Pick = { no: string; s: number; from: string; to: string; kg: number; boxes: number; mode: string; age: number; day: string; eway: string; done?: boolean };
-const seed: Pick[] = [
-  { no: "#00652", s: 1, from: "Pune", to: "Surat", kg: 120, boxes: 6, mode: "Surface", age: 0, day: "Today", eway: "" },
-  { no: "#00651", s: 0, from: "Nashik", to: "Mumbai", kg: 50, boxes: 2, mode: "Surface", age: 0, day: "Today", eway: "2815 4410 9023" },
-  { no: "#00650", s: 10, from: "Hyderabad", to: "Pune", kg: 18, boxes: 1, mode: "Courier", age: 0, day: "Tomorrow", eway: "" },
-  { no: "#00647", s: 5, from: "Panaji", to: "New Delhi", kg: 240, boxes: 9, mode: "Rail", age: 1, day: "Today", eway: "3310 2207 5518" },
-  { no: "#00645", s: 3, from: "Surat", to: "Jaipur", kg: 75, boxes: 3, mode: "Surface", age: 2, day: "Today", eway: "" },
-  { no: "#00641", s: 7, from: "Ahmedabad", to: "Indore", kg: 32, boxes: 2, mode: "Bus", age: 3, day: "Today", eway: "1904 6632 1187" },
-  { no: "#00633", s: 8, from: "New Delhi", to: "Kochi", kg: 410, boxes: 14, mode: "Surface", age: 5, day: "Today", eway: "" },
-  { no: "#00649", s: 2, from: "Mumbai", to: "Pune", kg: 28, boxes: 2, mode: "Surface", age: 0, day: "Today", eway: "4471 0092 6610", done: true },
-  { no: "#00648", s: 6, from: "Jaipur", to: "Ahmedabad", kg: 64, boxes: 3, mode: "Surface", age: 0, day: "Today", eway: "5120 3381 7745", done: true },
-  { no: "#00619", s: 4, from: "Indore", to: "Bengaluru", kg: 60, boxes: 4, mode: "Surface", age: 9, day: "Today", eway: "2207 9914 3350" },
-];
+// Pending pickups come from lib/pickups (sample). The franchise watches them; the transporter marks them done.
+type Pick = Pending;
+const seed = pendingSeed;
 const BOOKED_YESTERDAY = 5, PICKED_YESTERDAY = 4;
 const pays = [{ s: 2, amt: 1540, age: 1 }, { s: 6, amt: 3260, age: 3 }];
 // COD that JDAC still has to pay to the customer (JDAC pays the customer directly, not the franchise).
@@ -37,7 +27,7 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
   const save = (v: typeof set) => { setSet(v); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
   const patch = (no: string, v: Partial<Pick>) => setList((l) => l.map((p) => (p.no === no ? { ...p, ...v } : p)));
 
-  const waiting = list.filter((p) => !p.done), picked = list.length - waiting.length;
+  const waiting = list, picked = pickupTotals.done, total = waiting.length + picked, pct = Math.round((picked / total) * 100);
   const counts = buckets.map((_, i) => waiting.filter((p) => bucketOf(p.age) === i).length);
   const shown = waiting.filter((p) => filter < 0 || bucketOf(p.age) === filter).sort((a, b) => b.age - a.age);
   const noEway = waiting.filter((p) => !p.eway);
@@ -58,11 +48,12 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
     <div className="pd">
       <section className="pd-card">
         <header>
-          <div><h2>Pickups</h2><p>{waiting.length} waiting · {picked} picked up today · the transporter marks a pickup as done</p></div>
+          <div><h2>Pickups</h2><p>{total} booked in all · the transporter marks a pickup as done</p></div>
           <button type="button" className="pd-mailbtn" onClick={() => setMail(true)}><Mail size={15} />Morning report<i className={set.on ? "on" : ""}>{set.on ? set.time : "Off"}</i></button>
         </header>
+        <Link href="/pickup-requests" className="pd-sum"><span><b className="ok">{picked}</b><small>Picked up</small></span><span><b className="warn">{waiting.length}</b><small>Pending</small></span><span className="bar" role="img" aria-label={`${pct}% of pickups done`}><i style={{ width: pct + "%" }} /></span><em>See all pickups</em></Link>
         <div className="pd-ages">
-          <button type="button" className={filter < 0 ? "on" : ""} onClick={() => setFilter(-1)}><b>{waiting.length}</b><small>All waiting</small></button>
+          <button type="button" className={filter < 0 ? "on" : ""} onClick={() => setFilter(-1)}><b>{waiting.length}</b><small>All pending</small></button>
           {buckets.map((b, i) => <button type="button" key={b.label} className={filter === i ? "on" : ""} style={{ color: counts[i] ? b.tone : undefined }} onClick={() => setFilter(filter === i ? -1 : i)}><b>{counts[i]}</b><small>{b.label}</small></button>)}
         </div>
         <ul className="pd-list">
@@ -73,7 +64,7 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
                 <span className="pwho"><b>{p.no} · {c.user}</b><small>{p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.mode}{!p.eway && <em>No e-way bill</em>}</small></span>
                 <a className="ib" href={"tel:+91" + c.mobile} aria-label={"Call " + c.contact}><Phone size={15} /></a>
                 <a className="ib wag" target="_blank" rel="noreferrer" aria-label={"WhatsApp " + c.contact} href={wa(c.mobile, `Namaste ${c.contact}, your JDAC pickup ${p.no} (${p.from} to ${p.to}, ${p.kg} kg) is planned for ${p.day.toLowerCase()}. Please keep the boxes packed and the invoice ready${p.eway ? "" : ", and share the e-way bill number"}. Thank you.`)}><MessageCircle size={15} /></a>
-<span className="wait">Awaiting transporter</span>
+                <span className="wait">{p.carrier}</span>
                 <button type="button" className="ib" aria-label="More" aria-expanded={more} onClick={() => setOpen(more ? "" : p.no)}><ChevronDown size={16} /></button>
               </div>
               {more && <div className="more">

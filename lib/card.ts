@@ -22,10 +22,41 @@ export function parseCard(text: string): Card {
   return { company, person, mobile, email, gstin, address: one, address2: parts.slice(i).join(", ").slice(0, 50), pin, raw: all };
 }
 
-// Text of an image (or a canvas), read in the browser.
-export async function ocrText(src: File | HTMLCanvasElement, base: string, onProgress?: (pct: number) => void): Promise<string> {
-  const { createWorker } = await import("tesseract.js"), root = window.location.origin + base + "/ocr";
-  const worker = await createWorker("eng", 1, { workerPath: root + "/worker.min.js", corePath: root, langPath: root, logger: (m) => { if (m.status === "recognizing text") onProgress?.(Math.round(m.progress * 100)); } });
-  try { const { data } = await worker.recognize(src); return data.text; } finally { await worker.terminate(); }
+// Text of an image (or a canvas), read in the browser. Small pictures are enlarged and turned to grey first, which the reader needs for small print.
+// modes: page-layout modes to read with, one text per mode. 3 = find blocks (cards, letterheads); 6 = read straight across each row (tables).
+async function prep(src: File | HTMLCanvasElement): Promise<HTMLCanvasElement> {
+  let w: number, h: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void;
+  if (src instanceof HTMLCanvasElement) { w = src.width; h = src.height; draw = (g, W, H) => g.drawImage(src, 0, 0, W, H); }
+  else { const bmp = await createImageBitmap(src); w = bmp.width; h = bmp.height; draw = (g, W, H) => g.drawImage(bmp, 0, 0, W, H); }
+  const k = Math.min(3, Math.max(0.5, 2200 / Math.max(w, 1))), W = Math.round(w * (w < 2200 || w > 3200 ? k : 1)), H = Math.round(h * (W / w)), c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = "high"; draw(g, W, H);
+  const img = g.getImageData(0, 0, W, H), d = img.data; for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], v = Math.max(0, Math.min(255, (y - 128) * 1.25 + 128)); d[i] = d[i + 1] = d[i + 2] = v; }
+  g.putImageData(img, 0, 0); return c;
 }
+// Rebuilds each printed line from its words and puts a tab where a wide empty gap crosses the middle of the page,
+// so "Bill to | Ship to" columns and "seller | invoice number" boxes can be told apart later.
+type Box = { x0: number; x1: number };
+function columns(data: { blocks?: { paragraphs: { lines: { words: { text: string; bbox: Box }[]; bbox: Box }[] }[]; bbox: Box }[] | null }): string {
+  const lines = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)); if (!lines.length) return "";
+  const W = Math.max(...lines.map((l) => l.bbox.x1)), out: string[] = [];
+  for (const l of lines) {
+    const ws = l.words.filter((w) => w.text.trim()).sort((a, b) => a.bbox.x0 - b.bbox.x0); if (!ws.length) continue;
+    let cut = -1, best = W * 0.045;
+    for (let i = 1; i < ws.length; i++) { const g0 = ws[i - 1].bbox.x1, g1 = ws[i].bbox.x0; if (g1 - g0 > best && g0 < W * 0.64 && g1 > W * 0.36) { best = g1 - g0; cut = i; } }
+    const txt = (a: typeof ws) => a.map((w) => w.text).join(" ");
+    out.push(cut > 0 ? txt(ws.slice(0, cut)) + "\t" + txt(ws.slice(cut)) : ws[0].bbox.x0 > W * 0.5 ? "\t" + txt(ws) : txt(ws));
+  }
+  return out.join("\n");
+}
+export async function ocrTexts(src: File | HTMLCanvasElement, base: string, modes: number[], onProgress?: (pct: number) => void): Promise<string[]> {
+  const { createWorker } = await import("tesseract.js"), root = window.location.origin + base + "/ocr"; let pass = 0;
+  const worker = await createWorker("eng", 1, { workerPath: root + "/worker.min.js", corePath: root, langPath: root, logger: (m) => { if (m.status === "recognizing text") onProgress?.(Math.round(((pass + m.progress) / modes.length) * 100)); } });
+  try {
+    let pic: File | HTMLCanvasElement = src; try { pic = await prep(src); } catch {}
+    const out: string[] = [];
+    for (const mode of modes) { await worker.setParameters({ tessedit_pageseg_mode: String(mode) as never, preserve_interword_spaces: "1" }); const { data } = await worker.recognize(pic, {}, { text: true, blocks: true }); out.push(columns(data) || data.text); pass++; }
+    return out;
+  } finally { await worker.terminate(); }
+}
+export const ocrText = async (src: File | HTMLCanvasElement, base: string, onProgress?: (pct: number) => void): Promise<string> => (await ocrTexts(src, base, [3], onProgress))[0];
 export const readCard = async (file: File, base: string, onProgress?: (pct: number) => void): Promise<Card> => parseCard(await ocrText(file, base, onProgress));
