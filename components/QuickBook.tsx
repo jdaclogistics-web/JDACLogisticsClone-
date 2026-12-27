@@ -68,7 +68,7 @@ export default function QuickBook() {
   const [from, setFrom] = useState<City | null>(null), [to, setTo] = useState<City | null>(null), [q, setQ] = useState("");
   const [sheet, setSheet] = useState<"" | "from" | "to" | "dims" | "svc">(""), [edit, setEdit] = useState<"" | "kg" | "boxes">("");
   const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0);
-  const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [copied, setCopied] = useState("");
+  const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [qsel, setQsel] = useState<string[] | null>(null), [copied, setCopied] = useState("");
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -131,7 +131,8 @@ export default function QuickBook() {
   };
   const finish = (how: string) => { setPaid(how); setStage(""); setDone(true); s.sample("Book shipment"); };
   // Quotation text for WhatsApp, email or copy: the chosen transporter, or the top 3 in the current order.
-  const quoted = chosen ? [chosen] : sorted.slice(0, 3);
+  const qIds = qsel ?? (chosen ? [chosen.id] : sorted.slice(0, 3).map((r) => r.id)), quoted = sorted.filter((r) => qIds.includes(r.id));
+  const qToggle = (id: string) => setQsel(qIds.includes(id) ? qIds.filter((x) => x !== id) : [...qIds, id]);
   const quoteText = [`JDAC Logistics · Freight quotation`, cust ? `For: ${cust.name}` : "", `Route: ${from?.city} ${from?.pin} → ${to?.city} ${to?.pin}`, `Shipment: ${bill} kg · ${boxes} ${boxes === 1 ? "box" : "boxes"}`, "",
     ...quoted.map((r, i) => `${quoted.length > 1 ? i + 1 + ". " : ""}${r.name} (${r.label}) · ${rupee(r.total)} · ${r.eta} · ${r.door[0] ? "Door pickup" : "Self drop"} › ${r.door[1] ? "Door delivery" : "Self collect"}`), "",
     `Prices include GST.${pay === "prepaid" ? ` Prepaid ${PREPAID_DISCOUNT * 100}% discount applied.` : pay === "topay" ? " To pay: receiver pays at delivery." : " Pay after pickup."}`, `${partner.name}, JDAC Franchise ${partner.city}`].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
@@ -139,7 +140,7 @@ export default function QuickBook() {
   const wa = (text: string) => `https://wa.me/${cust ? "91" + cust.mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`;
   const mail = (subject: string, text: string) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   const copy = (key: string, text: string) => { try { navigator.clipboard.writeText(text).catch(() => {}); } catch {} setCopied(key); setTimeout(() => setCopied(""), 1800); };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
   const item = (i: number, patch: Partial<Item>) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -299,9 +300,11 @@ export default function QuickBook() {
           <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from 100+ transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>{ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
             {chosen && !done ? <button type="button" className="nb-quote" onClick={() => { setPick(""); setStage(""); }}>Change transporter</button> : <Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} />}</div>
           {ready && quote && <div className="nb-quotebox">
-            <div><b>Send quotation</b><small>{chosen ? "Selected transporter" : `Top 3 · ${sort === "cheap" ? "cheapest" : "fastest"} first`}{cust ? ` · to ${cust.name}` : " · choose a customer to send on WhatsApp directly"}</small></div>
-            <pre>{quoteText}</pre>
-            <p><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer">WhatsApp</a><a href={mail("JDAC freight quotation", quoteText)}>Email</a><button type="button" onClick={() => copy("q", quoteText)}>{copied === "q" ? "Copied ✓" : "Copy"}</button></p>
+            <div><b>Send quotation · {quoted.length} of {sorted.length} transporters</b><small>Tick the transporters to include{cust ? ` · goes to ${cust.name}` : " · choose a customer to send on WhatsApp directly"}</small></div>
+            <div className="nb-qpick" role="group" aria-label="Transporters in the quotation">{sorted.map((r) => <label key={r.id} className={qIds.includes(r.id) ? "on" : ""}><input type="checkbox" checked={qIds.includes(r.id)} onChange={() => qToggle(r.id)} /><span>{r.name}</span><b>{rupee(r.total)}</b></label>)}
+              <button type="button" onClick={() => setQsel(sorted.map((r) => r.id))}>All</button><button type="button" onClick={() => setQsel([])}>None</button></div>
+            {quoted.length ? <pre>{quoteText}</pre> : <p className="nb-hint">Tick at least one transporter.</p>}
+            {quoted.length > 0 && <p><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer">WhatsApp</a><a href={mail("JDAC freight quotation", quoteText)}>Email</a><button type="button" onClick={() => copy("q", quoteText)}>{copied === "q" ? "Copied ✓" : "Copy"}</button></p>}
           </div>}
           {!(chosen && !done) && <div className="nb-modes"><button type="button" className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>All{ready && <i>{all.length}</i>}</button>
             {modes.map((m) => { const n = all.filter((r) => r.mode === m.id).length; return <button type="button" key={m.id} className={filter === m.id ? "on" : ""} disabled={ready && !n} onClick={() => setFilter(m.id)}><m.icon size={14} style={{ color: filter === m.id ? "#fff" : m.color }} />{m.label}{ready && <i>{n}</i>}</button>; })}</div>}
