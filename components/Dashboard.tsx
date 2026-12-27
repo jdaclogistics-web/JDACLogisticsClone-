@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Bus, Plane, TrainFront, Check, ChevronRight, ClipboardList, Copy, MapPin, Send, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { allPast } from "@/lib/samples";
+import { transporters } from "@/lib/transporters";
 import PickupDesk from "./PickupDesk";
 import { FRANCHISE_MARGIN, modes } from "./QuickBook";
 
@@ -22,8 +23,6 @@ const revenue = { n: [23000, 17750, 123250, 515000], d: [30, 4, 15, 12] };
 const journey: [string, string, number[], typeof Package][] = [["Booked", "#23408e", [5, 5, 31, 128], Package], ["Manifested", "#3b82f6", [3, 5, 29, 124], ClipboardList], ["In transit", "#f05a25", [9, 8, 14, 22], Truck], ["Out for delivery", "#b26a00", [2, 3, 6, 9], MapPin], ["Delivered", "#0b7a55", [4, 6, 21, 97], CircleCheck]];
 const rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
-// Transporter IDs the customer needs for the e-way bill (Part B). Copied as given by JDAC; keep this list in sync with the main panel.
-const transporters: [string, string][] = [["Delhivery", "06AAPCS9575E1ZR"], ["XB", "27AAGCB3904P2ZC"], ["DTDC", "88AAACD8017H1ZX"], ["Bluedart", "27AAACB044L1ZS"], ["DP World", "88AADCD1983D1ZS"], ["Movin", "88AAFCI7460Q1ZW"], ["ECOM", "03AADCE1344F1ZA"], ["Ekart LTL", "07AADCI8374D2ZH"], ["TCI Express", "06AADCT0663J4Z9"], ["Gati", "88AACCA2894D1ZS"]];
 function TransporterIds() {
   const [done, setDone] = useState("");
   const copy = (key: string, text: string) => {
