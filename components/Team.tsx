@@ -6,7 +6,7 @@ import { useStore } from "./Store";
 
 // Staff and roles for one franchise. A role is a set of areas a staff member may use; the owner role cannot be changed.
 // Sample data, kept in the browser only. Connect to the staff API.
-const areas: [string, string][] = [["Dashboard", "Today's numbers and revenue"], ["New booking", "Check freight, quote and book"], ["Orders", "All orders, labels and tracking"], ["Pickups", "Pickup list, mark picked up, e-way bill"], ["Customers and KYC", "Customer list, addresses, KYC"], ["Billing and COD", "Invoices, passbook, COD remittance"], ["Reports", "Order and NDR reports"], ["Staff and roles", "Add staff, change roles"]];
+const areas: [string, string][] = [["Dashboard", "Today's numbers and revenue"], ["New booking", "Check freight, quote and book"], ["Orders", "All orders, labels and tracking"], ["Pickups", "Pickup list, reminders, e-way bill"], ["Customers and KYC", "Customer list, addresses, KYC"], ["Billing and COD", "Invoices, passbook, COD remittance"], ["Reports", "Order and NDR reports"], ["Staff and roles", "Add staff, change roles"]];
 type Role = { name: string; note: string; can: boolean[]; fixed?: boolean };
 const seedRoles: Role[] = [
   { name: "Owner", note: "Everything, including staff", can: areas.map(() => true), fixed: true },

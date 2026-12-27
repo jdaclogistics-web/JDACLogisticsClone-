@@ -58,7 +58,7 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
     <div className="pd">
       <section className="pd-card">
         <header>
-          <div><h2>Pickups</h2><p>{waiting.length} waiting · {picked} picked up today · oldest first</p></div>
+          <div><h2>Pickups</h2><p>{waiting.length} waiting · {picked} picked up today · the transporter marks a pickup as done</p></div>
           <button type="button" className="pd-mailbtn" onClick={() => setMail(true)}><Mail size={15} />Morning report<i className={set.on ? "on" : ""}>{set.on ? set.time : "Off"}</i></button>
         </header>
         <div className="pd-ages">
@@ -73,7 +73,7 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
                 <span className="pwho"><b>{p.no} · {c.user}</b><small>{p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.mode}{!p.eway && <em>No e-way bill</em>}</small></span>
                 <a className="ib" href={"tel:+91" + c.mobile} aria-label={"Call " + c.contact}><Phone size={15} /></a>
                 <a className="ib wag" target="_blank" rel="noreferrer" aria-label={"WhatsApp " + c.contact} href={wa(c.mobile, `Namaste ${c.contact}, your JDAC pickup ${p.no} (${p.from} to ${p.to}, ${p.kg} kg) is planned for ${p.day.toLowerCase()}. Please keep the boxes packed and the invoice ready${p.eway ? "" : ", and share the e-way bill number"}. Thank you.`)}><MessageCircle size={15} /></a>
-                <button type="button" className="done" onClick={() => patch(p.no, { done: true })}><Check size={14} />Picked up</button>
+<span className="wait">Awaiting transporter</span>
                 <button type="button" className="ib" aria-label="More" aria-expanded={more} onClick={() => setOpen(more ? "" : p.no)}><ChevronDown size={16} /></button>
               </div>
               {more && <div className="more">
