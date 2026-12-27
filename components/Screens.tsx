@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Banknote, Check, ChevronDown, CircleCheck, CircleX, Clock, Download, Eye, Handshake, Info, ListFilter, MapPin, MessageCircle, Package, Pencil, Phone, Plus, Save, Search, SquareCheck, Trash2, Truck, Warehouse, Zap, Inbox, PackageCheck, Scale, Wallet, Receipt } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, Check, ChevronDown, CircleCheck, CircleX, Clock, Download, Eye, Handshake, Info, ListFilter, MapPin, MessageCircle, Package, Pencil, Phone, Plus, Save, Search, SquareCheck, Trash2, Truck, Warehouse, Zap, Inbox, PackageCheck, Scale, Wallet, Receipt, UserPlus } from "lucide-react";
 import { money, people, sellers, warehouses, cities } from "@/lib/data";
 import { partner } from "@/lib/brand";
 import { DataTable } from "./DataPage";
+import { Cell } from "@/lib/pages";
 import { useStore } from "./Store";
+import Modal from "./Modal";
 
 /* ---------- Bulk Orders / Bulk Pickup: new request ---------- */
 export function BulkCreate() {
@@ -119,15 +121,43 @@ export function PickupRequests() {
 /* ---------- Franchise: Onboard / Contacts ---------- */
 const kinds = ["CUSTOMER", "PARTNER", "PARTNER", "RETAIL", "RETAIL", "CUSTOMER", "PARTNER", "RETAIL", "CUSTOMER"];
 const contacts = [...people, ...sellers.map((x) => x.contact)].map((name, i) => { const c = cities[i % cities.length], sl = sellers[i % sellers.length]; return { name, kind: kinds[i % kinds.length], addr: `${sl.address}, ${c.city}, ${c.state} - ${c.pin}`, city: c.city, phone: "90000" + String(300 + i).padStart(5, "0"), orders: 1 + (i * 7) % 3 }; }).sort((a, b) => a.name.localeCompare(b.name));
+type Contact = (typeof contacts)[number];
+function AddContact({ onClose, onAdd }: { onClose: () => void; onAdd: (c: Contact) => void }) {
+  const [f, setF] = useState({ pin: "", name: "", phone: "", kind: "Customer", addr: "" }), [err, setErr] = useState("");
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setErr(""); };
+  const c = cities.find((x) => x.pin === f.pin);
+  const save = () => {
+    if (!/^\d{6}$/.test(f.pin)) return setErr("Enter a 6-digit pincode.");
+    if (!f.name.trim()) return setErr("Enter the contact name.");
+    if (!/^\d{10}$/.test(f.phone)) return setErr("Enter a 10-digit mobile number.");
+    if (!f.addr.trim()) return setErr("Enter the full address.");
+    onAdd({ name: f.name.trim(), kind: f.kind.toUpperCase(), addr: `${f.addr.trim()}${c ? `, ${c.city}, ${c.state}` : ""} - ${f.pin}`, city: c?.city ?? "Other", phone: f.phone, orders: 0 });
+  };
+  return (
+    <Modal title="Add Delivery Contact" sub="Save recipient details for quick shipping" icon={<UserPlus size={18} />} onClose={onClose}>
+      <form className="mform" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <label><span>Pincode <i>*</i></span><input value={f.pin} onChange={set("pin")} placeholder="Enter 6-digit pincode" inputMode="numeric" maxLength={6} autoFocus /></label>
+        <div className="pair"><label>City<input value={c?.city ?? ""} placeholder="Auto-filled" readOnly /></label><label>State<input value={c?.state ?? ""} placeholder="Auto-filled" readOnly /></label></div>
+        <label><span>Contact Name <i>*</i></span><input value={f.name} onChange={set("name")} placeholder="Business or person name" /></label>
+        <div className="pair"><label><span>Phone <i>*</i></span><input value={f.phone} onChange={set("phone")} placeholder="10-digit mobile" inputMode="numeric" maxLength={10} /></label>
+          <label>Type<span className="sel"><select value={f.kind} onChange={set("kind")}>{["Customer", "Partner", "Retail"].map((k) => <option key={k}>{k}</option>)}</select><ChevronDown size={15} /></span></label></div>
+        <label><span>Full Address <i>*</i></span><textarea value={f.addr} onChange={set("addr")} placeholder="Building, area, landmark" rows={2} /></label>
+        {err && <p className="err" role="alert">{err}</p>}
+        <footer><button type="button" className="mbtn" onClick={onClose}>Cancel</button><button className="mbtn ok">Add to Contacts</button></footer>
+      </form>
+    </Modal>
+  );
+}
 export function Contacts() {
-  const s = useStore(), [q, setQ] = useState(""), [city, setCity] = useState("");
-  const shown = contacts.filter((c) => (!city || c.city === city) && (c.name + c.addr + c.phone).toLowerCase().includes(q.trim().toLowerCase()));
-  const byCity = [...new Set(contacts.map((c) => c.city))].sort();
+  const s = useStore(), [q, setQ] = useState(""), [city, setCity] = useState(""), [all, setAll] = useState(contacts), [add, setAdd] = useState(false);
+  const shown = all.filter((c) => (!city || c.city === city) && (c.name + c.addr + c.phone).toLowerCase().includes(q.trim().toLowerCase()));
+  const byCity = [...new Set(all.map((c) => c.city))].sort();
   return (
     <div className="contacts">
-      <div className="backhead"><Link href="/" className="back" aria-label="Back"><ArrowLeft size={17} /></Link><div><h1>Delivery Contacts ({contacts.length})</h1><p>Manage your delivery contacts, customers, partners and vendors in one place.</p></div><button className="btn orange" onClick={() => s.sample("Add contact")}><Plus size={15} />Add Contact</button></div>
+      {add && <AddContact onClose={() => setAdd(false)} onAdd={(c) => { setAll([c, ...all].sort((x, y) => x.name.localeCompare(y.name))); setAdd(false); s.say(c.name + " added to contacts."); }} />}
+      <div className="backhead"><Link href="/" className="back" aria-label="Back"><ArrowLeft size={17} /></Link><div><h1>Delivery Contacts ({all.length})</h1><p>Manage your delivery contacts, customers, partners and vendors in one place.</p></div><button className="btn orange" onClick={() => setAdd(true)}><Plus size={15} />Add Contact</button></div>
       <div className="cfilter"><label className="searchbox"><Search size={16} /><input placeholder="Search name, city, pincode, phone." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search contacts" /></label>
-        <div className="citychips"><button className={!city ? "on" : ""} onClick={() => setCity("")}>All ({contacts.length})</button>{byCity.map((c) => <button key={c} className={c === city ? "on" : ""} onClick={() => setCity(c)}>{c} ({contacts.filter((x) => x.city === c).length})</button>)}</div></div>
+        <div className="citychips"><button className={!city ? "on" : ""} onClick={() => setCity("")}>All ({all.length})</button>{byCity.map((c) => <button key={c} className={c === city ? "on" : ""} onClick={() => setCity(c)}>{c} ({all.filter((x) => x.city === c).length})</button>)}</div></div>
       <div className="cgrid">{shown.map((c) => <article key={c.name + c.phone}>
         <span className="init">{c.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
         <div><b>{c.name} <i className={c.kind.toLowerCase()}>{c.kind}</i></b><p><MapPin size={14} />{c.addr}</p><p><Phone size={14} />{c.phone}</p><strong>{c.orders} orders this year</strong></div>
@@ -140,13 +170,30 @@ export function Contacts() {
 
 /* ---------- Franchise: Remittance / Withdrawals ---------- */
 export function Withdrawals() {
-  const s = useStore();
+  const s = useStore(), [open, setOpen] = useState(false), [rows, setRows] = useState<Cell[][]>([]);
+  const [amount, setAmount] = useState(""), [note, setNote] = useState(""), [err, setErr] = useState("");
+  const show = () => { setAmount(s.earn.toFixed(2)); setNote(""); setErr(""); setOpen(true); };
+  const submit = () => {
+    const n = +amount.replace(/[₹,\s]/g, "");
+    if (!(n > 0)) return setErr("Enter an amount above zero.");
+    if (n > s.earn) return setErr(`You can withdraw up to ${money(s.earn)}.`);
+    setRows([[rows.length + 1, money(n), { badge: "Pending", tone: "wait" }, "Bank transfer", note.trim() || "-", new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })], ...rows]);
+    setOpen(false); s.say("Withdrawal request submitted (sample, not sent to the server).");
+  };
   return (
     <div className="card">
+      {open && <Modal title="Franchise Withdrawal Request" caps onClose={() => setOpen(false)}>
+        <form className="mform flat" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <label>Withdraw Amount<span className="rupee"><i>₹</i><input value={amount} onChange={(e) => { setAmount(e.target.value); setErr(""); }} inputMode="decimal" autoFocus /></span></label>
+          <label>Note (Optional)<textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional notes for admin (e.g. payout bank details confirmation)" rows={3} /></label>
+          {err && <p className="err" role="alert">{err}</p>}
+          <footer><button type="button" className="btn line" onClick={() => setOpen(false)}>Cancel</button><button className="btn orange lg">Submit Request</button></footer>
+        </form>
+      </Modal>}
       <p className="note"><Info size={15} />Request, track, and manage your franchise wallet balance withdrawals securely.</p>
       <div className="wd"><div className="balance"><small>Wallet Balance</small><b>₹ {s.earn.toFixed(2)}</b><p>Current wallet balance available for withdrawal request.</p></div>
-        <div className="wdact"><small>Withdrawal Action</small><p>Submit your withdrawal request to the administrator. Manual payouts are processed shortly after validation.</p><button className="btn orange lg" onClick={() => s.sample("Withdrawal request")}>Request Withdrawal</button></div></div>
-      <div className="card flush inner"><DataTable cols={["#", "AMOUNT", "STATUS", "PAYMENT DETAILS", "ADMIN NOTE", "DATE"]} rows={[]} noun="entries" /></div>
+        <div className="wdact"><small>Withdrawal Action</small><p>Submit your withdrawal request to the administrator. Manual payouts are processed shortly after validation.</p><button className="btn orange lg" onClick={show}>Request Withdrawal</button></div></div>
+      <div className="card flush inner"><DataTable cols={["#", "AMOUNT", "STATUS", "PAYMENT DETAILS", "ADMIN NOTE", "DATE"]} rows={rows} noun="entries" /></div>
     </div>
   );
 }

@@ -171,6 +171,22 @@ td { padding: 19px 16px; border-bottom: 1px solid var(--line); font-size: 13px; 
 .listhead { display: flex; align-items: center; gap: 14px; padding: 16px; } .listhead h2 { flex: 1; font: 700 16px var(--head); color: var(--navy); }
 .table.light th { background: var(--bg); color: #475569; font-size: 9.5px; letter-spacing: .1em; border-block: 1px solid var(--line); padding: 14px 16px; } .table.light td.none { padding: 34px !important; font-size: 12px; color: #475569; }
 
+/* ---------- Pop-up forms ---------- */
+.modal-bg { position: fixed; inset: 0; z-index: 50; background: #0f172a99; display: grid; place-items: center; padding: 16px; overflow-y: auto; }
+.modal { width: 100%; max-width: 500px; background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 24px 60px #0f172a59; }
+.modal header { display: flex; align-items: center; gap: 12px; padding: 13px 18px 13px 16px; background: var(--navy2); color: #fff; } .modal header div { flex: 1; } .modal header > button { color: #fff; opacity: .9; }
+.modal header .ico { width: 36px; height: 36px; border-radius: 50%; background: #ffffff1f; color: var(--orange); display: grid; place-items: center; }
+.modal header b { display: block; font: 700 14px var(--head); } .modal header b.caps { font: 800 16px var(--head); letter-spacing: .04em; text-transform: uppercase; padding: 10px 8px; } .modal header small { font-size: 10.5px; opacity: .9; }
+.mform { padding: 18px 16px 0; display: grid; gap: 14px; } .mform label { display: grid; gap: 8px; font: 700 9.5px var(--head); letter-spacing: .09em; text-transform: uppercase; color: #475569; min-width: 0; } .mform label i { font-style: normal; color: #dc2626; }
+.mform input, .mform textarea, .mform .sel select { width: 100%; height: 44px; padding: 0 13px; border: 2px solid var(--line); border-radius: 10px; font: 500 14px var(--body); color: var(--text); background: #fff; letter-spacing: 0; text-transform: none; }
+.mform textarea { height: auto; padding: 11px 13px; resize: vertical; font-family: var(--body); } .mform input::placeholder, .mform textarea::placeholder { color: #94a3b8; } .mform input[readonly] { background: #fff; }
+.mform .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .mform .sel { display: block; }
+.mform footer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px -16px 0; padding: 16px; border-top: 1px solid var(--line); }
+.mbtn { height: 38px; border-radius: 10px; border: 2px solid var(--line); background: #fff; font: 700 10.5px var(--head); letter-spacing: .05em; text-transform: uppercase; color: var(--navy); } .mbtn.ok { background: var(--orange); border-color: var(--orange); color: #fff; }
+.mform.flat { padding: 26px 24px 0; gap: 22px; } .mform.flat label { font-size: 11.5px; } .mform.flat input, .mform.flat textarea { border-width: 1px; background: var(--bg); border-radius: 8px; } .mform.flat textarea::placeholder { color: #334155; }
+.mform.flat footer { display: flex; justify-content: flex-end; align-items: center; margin: 2px -24px 0; padding: 14px 20px; background: var(--bg); border-top: 0; } .mform.flat footer .btn.line { border-radius: 8px; color: #475569; }
+.rupee { position: relative; display: block; } .rupee i { position: absolute; left: 14px; top: 11px; font: 700 14px var(--head); color: var(--navy) !important; } .rupee input { padding-left: 30px; font: 700 14px var(--head); color: var(--navy); }
+
 /* ---------- Create order ---------- */
 .create .stepcard.violet { border-color: #c7d2fe; box-shadow: 0 2px 8px #6366f11a; padding: 14px 14px 18px; gap: 14px; } .violet .sc-head .ico { background: #e0e7ff; color: #4338ca; } .sc-head b i { font-style: normal; color: var(--orange); }
 .wideinput { width: 100%; height: 36px; background: var(--bg); } .wideinput::placeholder { color: #94a3b8; }
