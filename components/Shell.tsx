@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { BarChart3, Bell, ChevronDown, ChevronRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
 import { brand, partner } from "@/lib/brand";
-import { nav, titles } from "@/lib/nav";
+import { nav, parents, titles } from "@/lib/nav";
 import { money } from "@/lib/data";
 import { useStore } from "./Store";
 
@@ -21,8 +21,8 @@ export function Purse({ big }: { big?: boolean }) {
 }
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const raw = usePathname(), path = raw.length > 1 ? raw.replace(/\/$/, "") : raw, slug = path.slice(1), s = useStore();
-  const current = nav.find((g) => g.items.some((i) => i[0] === slug))?.title;
+  const raw = usePathname(), path = raw.length > 1 ? raw.replace(/\/$/, "") : raw, slug = path.slice(1), at = parents[slug] ?? slug, s = useStore();
+  const current = nav.find((g) => g.items.some((i) => i[0] === at))?.title;
   const [open, setOpen] = useState<string | undefined>(current);
   const [menu, setMenu] = useState(false);
   useEffect(() => { setOpen(current); setMenu(false); }, [path, current]);
@@ -38,7 +38,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <div key={g.title}>
               <p className="sec">{g.title}</p>
               <button className={o || current === g.title ? "top on" : "top"} aria-expanded={o} onClick={() => setOpen(o ? undefined : g.title)}><I size={19} />{g.title}{o ? <ChevronDown size={16} className="chev" /> : <ChevronRight size={16} className="chev" />}</button>
-              {o && <ul>{g.items.map(([k, l]) => <li key={k}><Link href={"/" + k} aria-current={slug === k ? "page" : undefined}>{l}</Link></li>)}</ul>}
+              {o && <ul>{g.items.map(([k, l]) => <li key={k}><Link href={"/" + k} aria-current={at === k ? "page" : undefined}>{l}</Link></li>)}</ul>}
             </div>); })}
         </nav>
         <div className="me"><span className="avatar">{partner.initials}</span><div><b>{partner.name}</b><small>{partner.role} - {partner.city}</small></div><button aria-label="Log out" onClick={() => s.sample("Log out")}><LogOut size={17} /></button></div>

@@ -17,7 +17,7 @@ const slides = [
 ];
 const ranges = ["Today", "This Week", "This Month", "This Year"];
 const journey: [string, string, number[]][] = [["Booked", "booked", [11, 14, 31, 40]], ["Manifest", "manifest", [1, 2, 6, 9]], ["Transit", "transit", [0, 1, 3, 4]], ["Out Del.", "outdel", [0, 0, 1, 2]], ["Delivered", "delivered", [4, 6, 9, 21]]];
-const quick = [{ label: "New Order", icon: CirclePlus, to: "/all-orders", main: true }, { label: "Pickups", icon: Truck, to: "/pickup-requests" }, { label: "Workspace", icon: Building2, to: "/warehouse" }, { label: "Onboard", icon: UserPlus, to: "/onboard-contacts" }];
+const quick = [{ label: "New Order", icon: CirclePlus, to: "/create-order", main: true }, { label: "Pickups", icon: Truck, to: "/pickup-requests" }, { label: "Workspace", icon: Building2, to: "/warehouse" }, { label: "Onboard", icon: UserPlus, to: "/onboard-contacts" }];
 
 export default function Dashboard() {
   const [slide, setSlide] = useState(2), [range, setRange] = useState(0), S = slides[slide];
