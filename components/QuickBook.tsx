@@ -16,7 +16,9 @@ type Row = { l: string; b: string; h: string; q: number };
 type Unit = "CM" | "IN" | "FT";
 const noAddr: Addr = { name: "", phone: "", address: "", pin: "", city: "" };
 const blank = { invNo: "", value: "", product: "", hsn: "", eway: "", cod: "" };
-const noSvc = { cod: false, appt: false, later: false, carrier: false, pack: false, floor: false };
+const noSvc = { cod: false, appt: false, carrier: false, pack: false };
+// Freight mode. Default is pay after pickup; prepaid gets a discount; to-pay adds the to-pay charge from Other Charges Master (sample value here).
+const PAY = { prepaid: "Prepaid", later: "Pay after pickup", topay: "To pay" } as const, PREPAID_DISCOUNT = 0.05, TO_PAY_CHARGE = 50;
 const TO_CM: Record<Unit, number> = { CM: 1, IN: 2.54, FT: 30.48 };
 const FRANCHISE_MARGIN = 0.08, PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
 
@@ -34,7 +36,7 @@ export default function QuickBook() {
   const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [listOpen, setListOpen] = useState(false), [adding, setAdding] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", gst: "" });
   const [from, setFrom] = useState<City | null>(null), [to, setTo] = useState<City | null>(null), [q, setQ] = useState("");
   const [sheet, setSheet] = useState<"" | "from" | "to" | "dims" | "svc">(""), [edit, setEdit] = useState<"" | "kg" | "boxes">("");
-  const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc);
+  const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0);
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState("");
   const [f, setF] = useState(blank), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -42,14 +44,14 @@ export default function QuickBook() {
   const boxes = rows.reduce((t, r) => t + r.q, 0);
   const vol = Math.round(rows.reduce((t, r) => t + ((+r.l || 0) * (+r.b || 0) * (+r.h || 0) * TO_CM[unit] ** 3 * r.q) / VOL_DIVISOR, 0) * 100) / 100, bill = Math.max(kg, vol);
   const zone = from && to ? (from.city === to.city ? 0 : from.state === to.state ? 1 : 2) : 2, value = +f.value || 0;
-  const fees = (svc.cod ? Math.max(40, Math.round(value * 0.02)) : 0) + (svc.appt ? 150 : 0) + (svc.carrier ? Math.max(25, Math.round(value * 0.005)) : 0), own = (svc.pack ? PACK_PER_KG * bill : 0) + (svc.floor ? FLOOR_PER_KG * bill : 0);
-  const all = modes.filter((m) => m.id !== "courier" || boxes === 1).map((m) => { const freight = Math.round(m.kg * bill * [0.7, 1, 1.35][zone]); return { ...m, total: freight + fees + own, earn: Math.round(freight * FRANCHISE_MARGIN) + own, eta: m.days[zone] }; });
+  const fees = (svc.cod ? Math.max(40, Math.round(value * 0.02)) : 0) + (svc.appt ? 150 : 0) + (svc.carrier ? Math.max(25, Math.round(value * 0.005)) : 0) + (pay === "topay" ? TO_PAY_CHARGE : 0), own = (svc.pack ? PACK_PER_KG * bill : 0) + FLOOR_PER_KG * bill * floors;
+  const all = modes.filter((m) => m.id !== "courier" || boxes === 1).map((m) => { const freight = Math.round(m.kg * bill * [0.7, 1, 1.35][zone] * (pay === "prepaid" ? 1 - PREPAID_DISCOUNT : 1)); return { ...m, total: freight + fees + own, earn: Math.round(freight * FRANCHISE_MARGIN) + own, eta: m.days[zone] }; });
   const sorted = [...all].sort((a, b) => (sort === "cheap" ? a.total - b.total : a.rank - b.rank)), cheapest = [...all].sort((a, b) => a.total - b.total)[0]?.id;
   const shown = sorted.filter((r) => filter === "all" || r.id === filter), chosen = all.find((r) => r.id === pick), ready = !!from && !!to && bill > 0 && !miss.kg && !miss.boxes;
   const route = from && to ? `${from.city} → ${to.city}` : "", short = chosen ? chosen.total - s.op : 0;
   const matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : sellers.slice(0, 6);
   const places = q.trim() ? cities.filter((c) => c.city.toLowerCase().includes(q.trim().toLowerCase()) || c.pin.startsWith(q.trim())) : cities;
-  const svcNote = [svc.cod && "COD", svc.appt && "Appointment", svc.later && "Pay later", svc.carrier && "Carrier insurance", svc.pack && "Packaging", svc.floor && "Floor"].filter(Boolean).join(" · ") || "COD · insurance";
+  const svcNote = [svc.cod && "COD", svc.appt && "Appointment", svc.carrier && "Carrier insurance", svc.pack && "Packaging", floors > 0 && `Floor ${floors}`].filter(Boolean).concat(PAY[pay]).join(" · ");
   const dimNote = vol > 0 ? `${vol} kg volumetric` : "Optional";
 
   const choose = (x: (typeof sellers)[number]) => {
@@ -78,7 +80,7 @@ export default function QuickBook() {
     if (missing) return s.say(missing + " to book.");
     setDone(true); s.sample("Book shipment");
   };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setSort("cheap"); setFilter("all"); setPick(""); setF(blank); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setSort("cheap"); setFilter("all"); setPick(""); setF(blank); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const Seg = ({ v, opts, on }: { v: string; opts: string[]; on: (x: string) => void }) => <div className="nb-seg" role="group">{opts.map((o) => <button type="button" key={o} className={o === v ? "on" : ""} aria-pressed={o === v} onClick={() => on(o)}>{o}</button>)}</div>;
@@ -165,22 +167,54 @@ export default function QuickBook() {
             {edit === "kg" && <div className="nb-edit">
               <div><button type="button" aria-label="Less weight" onClick={() => setKg(Math.max(1, kg - 5))}><Minus size={16} /></button><label><input value={kg} onChange={(e) => setKg(Math.max(0, Math.min(20000, +e.target.value.replace(/\D/g, "") || 0)))} inputMode="numeric" aria-label="Total weight in kg" /><i>kg</i></label><button type="button" aria-label="More weight" onClick={() => setKg(kg + 5)}><Plus size={16} /></button></div>
               <input type="range" min={5} max={1000} step={5} value={Math.min(kg, 1000)} onChange={(e) => setKg(+e.target.value)} aria-label="Weight scale" />
+              <div className="nb-ticks2" aria-hidden="true"><span>5</span><span>250</span><span>500</span><span>750</span><span>1000</span></div>
               <p><span>← slide the scale →</span><button type="button" className="nb-navy sm" onClick={() => { setMiss({ ...miss, kg: false }); setEdit(miss.boxes ? "boxes" : ""); }}>Done <Check size={14} /></button></p>
             </div>}
             {edit === "boxes" && <div className="nb-edit">
               <div><button type="button" aria-label="Fewer boxes" onClick={() => row(0, { q: Math.max(1, rows[0].q - 1) })}><Minus size={16} /></button><label><input value={rows[0].q} onChange={(e) => row(0, { q: Math.max(1, Math.min(999, +e.target.value.replace(/\D/g, "") || 1)) })} inputMode="numeric" aria-label="Number of boxes" /><i>boxes</i></label><button type="button" aria-label="More boxes" onClick={() => row(0, { q: rows[0].q + 1 })}><Plus size={16} /></button></div>
-              <p><span>Courier prices show only for 1 box.</span><button type="button" className="nb-navy sm" onClick={() => { setMiss({ ...miss, boxes: false }); setEdit(""); }}>Done <Check size={14} /></button></p>
+              <input type="range" min={1} max={100} step={1} value={Math.min(rows[0].q, 100)} onChange={(e) => row(0, { q: +e.target.value })} aria-label="Boxes scale" />
+              <div className="nb-ticks2" aria-hidden="true"><span>1</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+              <p><span>← slide the scale → · courier needs 1 box</span><button type="button" className="nb-navy sm" onClick={() => { setMiss({ ...miss, boxes: false }); setEdit(""); }}>Done <Check size={14} /></button></p>
             </div>}
 
             <div className="nb-two">
-              <button type="button" className="nb-link" onClick={() => setSheet("dims")}><span className="ic"><Package size={17} /></span><span><b>Dimensions</b><small>{dimNote}</small></span><ChevronRight size={15} /></button>
-              <button type="button" className="nb-link" onClick={() => setSheet("svc")}><span className="ic"><SlidersHorizontal size={17} /></span><span><b>Services</b><small>{svcNote}</small></span><ChevronRight size={15} /></button>
+              <button type="button" className={sheet === "dims" ? "nb-link on" : "nb-link"} aria-expanded={sheet === "dims"} onClick={() => setSheet(sheet === "dims" ? "" : "dims")}><span className="ic"><Package size={17} /></span><span><b>Dimensions</b><small>{dimNote}</small></span><ChevronRight size={15} className="chev" /></button>
+              <button type="button" className={sheet === "svc" ? "nb-link on" : "nb-link"} aria-expanded={sheet === "svc"} onClick={() => setSheet(sheet === "svc" ? "" : "svc")}><span className="ic"><SlidersHorizontal size={17} /></span><span><b>Services</b><small>{svcNote}</small></span><ChevronRight size={15} className="chev" /></button>
             </div>
+            {(sheet === "dims" || sheet === "svc") && <div className="nb-inline">
+              <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b><button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
+            {sheet === "dims" && <>
+                <div className="nb-dimtop"><Seg v={unit} opts={["CM", "IN", "FT"]} on={(u) => setUnit(u as Unit)} /></div>
+                <div className="nb-dimhead"><small>Length × Breadth × Height</small><small>Qty</small></div>
+                {rows.map((r, i) => <div key={i} className="nb-dim">
+                  <i>{i + 1}</i>
+                  <input value={r.l} onChange={(e) => row(i, { l: e.target.value })} inputMode="decimal" placeholder="L" aria-label={`Box ${i + 1} length`} /><span>×</span>
+                  <input value={r.b} onChange={(e) => row(i, { b: e.target.value })} inputMode="decimal" placeholder="B" aria-label={`Box ${i + 1} breadth`} /><span>×</span>
+                  <input value={r.h} onChange={(e) => row(i, { h: e.target.value })} inputMode="decimal" placeholder="H" aria-label={`Box ${i + 1} height`} />
+                  <div className="qty"><button type="button" aria-label="Fewer" onClick={() => row(i, { q: Math.max(1, r.q - 1) })}>−</button><b>{r.q}</b><button type="button" aria-label="More" onClick={() => row(i, { q: r.q + 1 })}>+</button></div>
+                  {rows.length > 1 && <button type="button" className="rm" aria-label={`Remove box size ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><X size={14} /></button>}
+                </div>)}
+                <button type="button" className="nb-addrow" onClick={() => setRows([...rows, { l: "", b: "", h: "", q: 1 }])}>+ Add another box size</button>
+                <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${vol} kg` : "—"}</b></div><div><small>You pay for</small><b>{bill} kg</b></div></div>
+                <p className="nb-hint center">Light but bulky boxes are priced by size. Leave blank if unsure.</p>
+              </>}
+              {sheet === "svc" && <>
+                <Toggle title="COD or Prepaid" note="Should we collect the goods payment from the buyer?" k="cod" opts={["Prepaid", "COD"]} />
+                <Toggle title="Appointment delivery" note="Fixed time slot at receiver" k="appt" opts={["No", "Yes"]} />
+                <div className="nb-svc col"><div><b>Freight mode</b><small>{pay === "prepaid" ? `Customer pays now · ${PREPAID_DISCOUNT * 100}% discount applied` : pay === "topay" ? `Receiver pays at delivery · ₹${TO_PAY_CHARGE} to-pay charge added` : `Customer pays after pickup · choose Prepaid for ${PREPAID_DISCOUNT * 100}% off`}</small></div>
+                <Seg v={PAY[pay]} opts={[PAY.prepaid, PAY.later, PAY.topay]} on={(o) => setPay((Object.keys(PAY) as (keyof typeof PAY)[]).find((k) => PAY[k] === o) ?? "later")} /></div>
+                <Toggle title="Insurance by" note="Who covers damage risk" k="carrier" opts={["Owner", "Carrier"]} />
+                <Toggle title={`Packaging · ₹${PACK_PER_KG}/kg`} note="Packed by your franchise · you keep 100%" k="pack" opts={["No", "Yes"]} />
+                <div className="nb-svc"><div><b>Floor delivery · ₹{FLOOR_PER_KG}/kg per floor</b><small>{floors ? `${floors === 1 ? "1st" : floors === 2 ? "2nd" : floors === 3 ? "3rd" : floors + "th"} floor · ₹${FLOOR_PER_KG * floors}/kg · ${money(FLOOR_PER_KG * bill * floors).replace(".00", "")} · you keep 100%` : "Ground floor · no charge. Which floor is the delivery on?"}</small></div>
+                <div className="nb-floor" role="group" aria-label="Delivery floor"><button type="button" aria-label="Lower floor" onClick={() => setFloors(Math.max(0, floors - 1))}>−</button><b>{floors ? floors : "G"}</b><button type="button" aria-label="Higher floor" onClick={() => setFloors(Math.min(30, floors + 1))}>+</button></div></div>
+              </>}
+              {(sheet === "dims" || sheet === "svc") && <button type="button" className="nb-navy full" onClick={() => setSheet("")}>Done · update price</button>}
+            </div>}
             <p className="nb-ticks">✓ GST included · ✓ Weight checked · ✓ You earn on every booking</p>
           </div>
 
-          {sheet && <><div className="nb-scrim" onClick={() => setSheet("")} /><div className="nb-sheet" role="dialog" aria-label={sheet === "dims" ? "Dimensions" : sheet === "svc" ? "Services" : sheet === "from" ? "Pickup" : "Delivery"}>
-            <div className="nb-sheethead">{(sheet === "from" || sheet === "to") && <i>{sheet === "from" ? 1 : 2}</i>}<b>{{ from: "Pickup — where from?", to: "Delivery — where to?", dims: "Dimensions", svc: "Services" }[sheet]}</b><button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
+          {(sheet === "from" || sheet === "to") && <><div className="nb-scrim" onClick={() => setSheet("")} /><div className="nb-sheet" role="dialog" aria-label={sheet === "from" ? "Pickup" : "Delivery"}>
+            <div className="nb-sheethead"><i>{sheet === "from" ? 1 : 2}</i><b>{sheet === "from" ? "Pickup — where from?" : "Delivery — where to?"}</b><button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
             {(sheet === "from" || sheet === "to") && <>
               {sheet === "to" && from && <p className="nb-set"><Check size={13} strokeWidth={3} />Pickup set: <b>{from.city}</b> <em>{from.pin}</em><button type="button" onClick={() => { setQ(""); setSheet("from"); }}>Change</button></p>}
               {sheet === "from" && <p className="nb-hint">Type a city, an area name or the 6-digit pincode</p>}
@@ -189,30 +223,6 @@ export default function QuickBook() {
               <ul className="nb-places">{places.map((c) => <li key={c.pin}><button type="button" onClick={() => place(c)}><MapPin size={15} /><span>{c.city}<small> · {c.state}</small></span><em>{c.pin}</em></button></li>)}
                 {!places.length && <li className="note">Not in the sample list. Sample cities: {cities.slice(0, 6).map((c) => c.city).join(", ")}…</li>}</ul>
             </>}
-            {sheet === "dims" && <>
-              <div className="nb-dimtop"><Seg v={unit} opts={["CM", "IN", "FT"]} on={(u) => setUnit(u as Unit)} /></div>
-              <div className="nb-dimhead"><small>Length × Breadth × Height</small><small>Qty</small></div>
-              {rows.map((r, i) => <div key={i} className="nb-dim">
-                <i>{i + 1}</i>
-                <input value={r.l} onChange={(e) => row(i, { l: e.target.value })} inputMode="decimal" placeholder="L" aria-label={`Box ${i + 1} length`} /><span>×</span>
-                <input value={r.b} onChange={(e) => row(i, { b: e.target.value })} inputMode="decimal" placeholder="B" aria-label={`Box ${i + 1} breadth`} /><span>×</span>
-                <input value={r.h} onChange={(e) => row(i, { h: e.target.value })} inputMode="decimal" placeholder="H" aria-label={`Box ${i + 1} height`} />
-                <div className="qty"><button type="button" aria-label="Fewer" onClick={() => row(i, { q: Math.max(1, r.q - 1) })}>−</button><b>{r.q}</b><button type="button" aria-label="More" onClick={() => row(i, { q: r.q + 1 })}>+</button></div>
-                {rows.length > 1 && <button type="button" className="rm" aria-label={`Remove box size ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><X size={14} /></button>}
-              </div>)}
-              <button type="button" className="nb-addrow" onClick={() => setRows([...rows, { l: "", b: "", h: "", q: 1 }])}>+ Add another box size</button>
-              <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${vol} kg` : "—"}</b></div><div><small>You pay for</small><b>{bill} kg</b></div></div>
-              <p className="nb-hint center">Light but bulky boxes are priced by size. Leave blank if unsure.</p>
-            </>}
-            {sheet === "svc" && <>
-              <Toggle title="COD or Prepaid" note="Should we collect the goods payment from the buyer?" k="cod" opts={["Prepaid", "COD"]} />
-              <Toggle title="Appointment delivery" note="Fixed time slot at receiver" k="appt" opts={["No", "Yes"]} />
-              <Toggle title="Freight mode" note="When the customer pays" k="later" opts={["Prepaid", "Pay later"]} />
-              <Toggle title="Insurance by" note="Who covers damage risk" k="carrier" opts={["Owner", "Carrier"]} />
-              <Toggle title={`Packaging · ₹${PACK_PER_KG}/kg`} note="Packed by your franchise · you keep 100%" k="pack" opts={["No", "Yes"]} />
-              <Toggle title={`Floor delivery · ₹${FLOOR_PER_KG}/kg`} note="Per floor at delivery · you keep 100%" k="floor" opts={["No", "Yes"]} />
-            </>}
-            {(sheet === "dims" || sheet === "svc") && <button type="button" className="nb-navy full" onClick={() => setSheet("")}>Done · update price</button>}
           </div></>}
         </div>
 
@@ -222,7 +232,7 @@ export default function QuickBook() {
             {modes.map((m) => <button type="button" key={m.id} className={filter === m.id ? "on" : ""} onClick={() => setFilter(m.id)}><m.icon size={14} style={{ color: filter === m.id ? "#fff" : m.color }} />{m.label}</button>)}</div>
           {!ready && <div className="nb-empty"><b>{miss.kg || miss.boxes ? `Enter ${[miss.kg && "weight", miss.boxes && "boxes"].filter(Boolean).join(" and ")}` : from ? "Choose delivery city" : "Choose pickup city"}</b><p>{miss.kg || miss.boxes ? "The invoice does not mention it. Prices appear as soon as you enter it on the left." : "Prices from all 5 modes appear here instantly, with what you earn on each."}</p></div>}
           {ready && boxes > 1 && bill <= 70 && <p className="nb-courier"><Package size={14} />Sending just 1 box? Courier prices show only for a single box.<button type="button" onClick={() => setRows([{ ...rows[0], q: 1 }])}>Make it 1 box</button></p>}
-          {ready && <p className="nb-routeline">{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</p>}
+          {ready && <p className="nb-routeline">{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · <b>{pay === "prepaid" ? `Prepaid · ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? `To pay · +₹${TO_PAY_CHARGE}` : "Pay after pickup"}</b></p>}
           {ready && shown.map((r) => <div key={r.id} className={chosen?.id === r.id ? "nb-card on" : "nb-card"} style={{ borderLeftColor: r.color }}>
             {r.id === cheapest && <i className="flag">Cheapest</i>}
             <div className="r1"><span className="ic" style={{ color: r.color }}><r.icon size={20} aria-hidden="true" /><small>{r.label}</small></span>
@@ -251,7 +261,7 @@ export default function QuickBook() {
           </div></div>
         </div>
         <div className="nb-pay">
-          <div className="grow"><b>{chosen.name} · {route}</b><small>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {chosen.door[0] ? "Door pickup" : "Self drop"} › {chosen.door[1] ? "Door delivery" : "Self collect"} · paid from Operational wallet</small>
+          <div className="grow"><b>{chosen.name} · {route}</b><small>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {chosen.door[0] ? "Door pickup" : "Self drop"} › {chosen.door[1] ? "Door delivery" : "Self collect"} · {pay === "prepaid" ? "customer pays now" : pay === "topay" ? "receiver pays at delivery" : "customer pays after pickup"}</small>
             {short > 0 && <small className="warn">Wallet short by {money(short)}. <Link href="/passbook">Recharge</Link> before booking (this sample lets you continue).</small>}</div>
           <div className="tot"><b>{money(chosen.total)}</b><small>You earn {money(chosen.earn)}</small></div>
           <button type="button" className="nb-orange" onClick={confirm}>Confirm booking</button>
