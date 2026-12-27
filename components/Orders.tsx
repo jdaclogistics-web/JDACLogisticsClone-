@@ -22,7 +22,7 @@ export default function Orders() {
   return (
     <div className="orders">
       <div className="obar"><Seg v={type} set={setType} opts={["ALL", "B2C", "B2B"]} /><Seg v={mode} set={setMode} opts={["ALL", "AIR", "SURFACE", "TRAIN", "BUS"]} /><span className="grow" />
-        <button className="btn line" onClick={() => s.sample("Bulk import")}><Upload size={13} />Bulk Import</button><Link href="/bulk-pickup" className="btn line"><Truck size={13} />Bulk Pickup</Link><button className="btn navy" onClick={() => s.sample("Add order")}>+ Add Order</button></div>
+        <button className="btn line" onClick={() => s.sample("Bulk import")}><Upload size={13} />Bulk Import</button><Link href="/bulk-pickup" className="btn line"><Truck size={13} />Bulk Pickup</Link><Link href="/create-order" className="btn navy">+ Add Order</Link></div>
       <div className="ostatus">{groups.map(([g, items]) => <div key={g}><small>{g}</small><div className="chips">{items.map(([l, n]) => <button key={l} className={l === status ? "on" : ""} onClick={() => setStatus(l)}>{l}<i className={l === "New" ? "hot" : ""}>{n}</i></button>)}</div></div>)}</div>
       <div className="ofilter"><button className="sq" aria-label="Pick dates"><CalendarDays size={14} /></button><button className="drop">ALL TIME <ChevronDown size={12} /></button>
         <input placeholder="All Orders" aria-label="Order type" className="short" /><input placeholder="Search AWB…" aria-label="Search AWB" /><input placeholder="Ref / Name / Phone…" aria-label="Search name" value={q} onChange={(e) => setQ(e.target.value)} className="long" />

@@ -7,12 +7,14 @@ export const nav: NavGroup[] = [
   { title: "Staff Management", icon: "badge", items: [["role", "Role"], ["staff", "Staff"]] },
   { title: "Analytics & Support", icon: "chart", items: [["order-report", "Order Report"], ["user-wise-report", "User Wise Report"], ["ndr-report", "NDR Report"], ["passbook", "Passbook"], ["recharge-history", "Recharge History"], ["shipping-charge-report", "Shipping Charge Report"], ["billing-invoice-report", "Billing Invoice Report"], ["support-tickets", "Support Tickets"], ["other-charges-master", "Other Charges Master"]] },
 ];
-export const slugs = nav.flatMap((g) => g.items.map((i) => i[0]));
+// Screens that are not in the sidebar, and the sidebar item each one belongs under.
+export const parents: Record<string, string> = { "create-order": "all-orders" };
+export const slugs = [...nav.flatMap((g) => g.items.map((i) => i[0])), ...Object.keys(parents)];
 
 // Text shown in the top bar for each screen.
 const P = "JDAC Logistics · Seller Panel · ";
 export const titles: Record<string, string> = {
-  "": "Dashboard", "all-orders": "Order", "bulk-orders": P + "Pickup Requests", "bulk-pickup": P + "Pickup Requests", "bulk-pickup-requests": "Bulk Pickup",
+  "": "Dashboard", "all-orders": "Order", "create-order": "ADMIN PANEL", "bulk-orders": P + "Pickup Requests", "bulk-pickup": P + "Pickup Requests", "bulk-pickup-requests": "Bulk Pickup",
   "ndr-orders": "NDR Management", "weight-discrepancies": "Weight Discrepancies", "pickup-requests": "", "onboard-contacts": P + "Customer Contacts",
   withdrawals: "Franchise Withdrawal", "onboarding-settings": "Bank Details", "cod-remittance": "Remittance", "cod-payout": "COD Payout",
   "customer-list": "Recipient/Customer", warehouse: "Warehouse", "freight-calculator": "Shipping Rate Calculator", "pending-customer": "Client", "approved-customer": "Client",
