@@ -1,0 +1,27 @@
+name: Panel web (GitHub Pages)
+# Builds the panel and publishes it to GitHub Pages on every push to main.
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: (for i in 1 2 3 4; do npm ci --no-audit --no-fund && exit 0; sleep 20; done; exit 1)
+      # The site lives at /<repo name>/, so the build follows the repo name even after a rename.
+      - run: npm run build
+        env: { PAGES_BASE: '/${{ github.event.repository.name }}' }
+      - run: touch out/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: out }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/deploy-pages@v4
