@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Bus, Check, ChevronDown, ChevronRight, CircleCheck, Clock, FileUp, Home, MapPin, Minus, Package, Plane, Plus, Printer, Search, Send, SlidersHorizontal, Store, TrainFront, Truck, X } from "lucide-react";
-import { cities, money, sellers, warehouses } from "@/lib/data";
+import { cities, money, orders, sellers, warehouses } from "@/lib/data";
 import { partner } from "@/lib/brand";
 import { useStore } from "./Store";
 
@@ -66,7 +66,7 @@ const GST = 0.18, rupee = (n: number) => "₹" + Math.round(n).toLocaleString("e
 
 export default function QuickBook() {
   const s = useStore(), file = useRef<HTMLInputElement>(null), bookRef = useRef<HTMLDivElement>(null), payRef = useRef<HTMLDivElement>(null);
-  const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [listOpen, setListOpen] = useState(false), [adding, setAdding] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", a1: "", a2: "", gst: "" });
+  const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [listOpen, setListOpen] = useState(false), [adding, setAdding] = useState(false), [hist, setHist] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", a1: "", a2: "", gst: "" });
   const [from, setFrom] = useState<City | null>(null), [to, setTo] = useState<City | null>(null), [q, setQ] = useState("");
   const [sheet, setSheet] = useState<"" | "from" | "to" | "dims" | "svc">(""), [edit, setEdit] = useState<"" | "kg" | "boxes">("");
   const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0), [ins, setIns] = useState<keyof typeof INS>("owner");
@@ -103,6 +103,16 @@ export default function QuickBook() {
   const svcNote = [svc.cod && "COD", svc.appt && "Appointment", ins !== "owner" && `${INS[ins]} insurance`, svc.pack && "Packaging", floors > 0 && `Floor ${floors}`].filter(Boolean).concat(PAY[pay]).join(" · ");
   const dimNote = vol > 0 ? `${vol} kg volumetric` : "Optional";
 
+  // The selected customer's earlier bookings with this franchise (sample: matched by name against the orders list).
+  const me = cust ? sellers.find((x) => x.company === cust.name) : undefined;
+  const past = me ? orders.filter((o) => o.from.name === me.user || o.to.name === me.user) : [];
+  const cityOf = (label: string) => { const [name, pin] = label.split(",").map((x) => x.trim()); const c = cities.find((x) => x.city.toLowerCase() === name.toLowerCase()); return c ? { ...c, pin: pin || c.pin } : null; };
+  const again = (o: (typeof orders)[number]) => {
+    const a = cityOf(o.from.city), b = cityOf(o.to.city); if (a) setFrom(a); if (b) setTo(b);
+    setKg(Math.max(1, Math.round(parseFloat(o.dead) || 1))); setRows([{ l: "", b: "", h: "", q: Math.max(1, parseInt(o.qty) || 1) }]);
+    setPk({ name: o.from.name, phone: o.from.phone, address: o.from.lines.join(" ").replace(/…/g, ""), pin: a?.pin ?? "", city: a?.city ?? "" }); setDl({ name: o.to.name, phone: o.to.phone, address: o.to.lines.join(" ").replace(/…/g, ""), pin: b?.pin ?? "", city: b?.city ?? "" });
+    setPkNew(true); setDlNew(true); setPick(""); setStage(""); setDone(false); setHist(false); setMiss({ kg: false, boxes: false }); s.say(`Filled from order ${o.no}. Check the details and pick a transporter.`);
+  };
   const choose = (x: (typeof sellers)[number]) => {
     setCust({ name: x.company, mobile: x.mobile }); setFind(""); setAdding(false); setListOpen(false);
     setPk({ name: x.contact, phone: x.mobile, address: x.address, pin: x.pin, city: x.city });
@@ -209,7 +219,7 @@ export default function QuickBook() {
                 <input role="combobox" aria-expanded={listOpen} aria-controls="nb-custlist" aria-label="Customer name or mobile" autoComplete="off" value={cust ? `${cust.name} · ${cust.mobile}` : find} readOnly={!!cust} placeholder="Customer name or mobile"
                   onFocus={() => !cust && setListOpen(true)} onBlur={() => setTimeout(() => setListOpen(false), 150)} onChange={(e) => { setFind(e.target.value); setListOpen(true); }}
                   onKeyDown={(e) => { if (e.key === "Escape") setListOpen(false); if (e.key === "Enter" && matches[0] && !cust) { e.preventDefault(); choose(matches[0]); } }} />
-                {cust ? <button type="button" className="clear" aria-label="Change customer" onClick={() => { setCust(null); setFind(""); }}><X size={15} /></button> : <ChevronDown size={16} className="tail" />}
+                {cust ? <button type="button" className="clear" aria-label="Change customer" onClick={() => { setCust(null); setFind(""); setHist(false); }}><X size={15} /></button> : <ChevronDown size={16} className="tail" />}
                 {listOpen && !cust && <ul id="nb-custlist" role="listbox">
                   {matches.map((x) => <li key={x.id} role="option" aria-selected={false}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(x)}><b>{x.company}</b><small>{x.contact} · {x.mobile} · {x.city}</small></button></li>)}
                   {!matches.length && <li className="note">No customer found. Use + to add a new one.</li>}
@@ -217,6 +227,10 @@ export default function QuickBook() {
                 </ul>}
               </div>
               <button type="button" className="nb-plus" aria-label="New walk-in customer" title="New walk-in customer" aria-expanded={adding} onClick={() => { setAdding(!adding); setListOpen(false); }}><Plus size={19} /></button>
+              {cust && !adding && <div className="nb-hist">
+                <button type="button" aria-expanded={hist} disabled={!past.length} onClick={() => setHist(!hist)}><Clock size={14} />{past.length ? `${past.length} past booking${past.length > 1 ? "s" : ""} with you · last ${past[0].date.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}` : "No bookings with you yet"}{past.length > 0 && <ChevronDown size={14} className={hist ? "up" : ""} />}</button>
+                {hist && <ul>{past.map((o) => <li key={o.no}><span><b>{o.no} · {o.from.city.split(",")[0]} → {o.to.city.split(",")[0]}</b><small>{o.date} · {o.mode} · {o.dead} · {o.qty} · {o.pay}{o.amount ? ` ${rupee(o.amount)}` : ""} · {o.status}</small></span><button type="button" onClick={() => again(o)}>Repeat booking</button></li>)}</ul>}
+              </div>}
               {adding && <div className="nb-new">
                 <input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="Full name / business name" aria-label="Full name or business name" />
                 <input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value })} inputMode="numeric" placeholder="Mobile number" aria-label="Mobile number" />
