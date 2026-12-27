@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Check, ClipboardPaste, Download, FileUp, Plus, Send, Truck, X } from "lucide-react";
+import { Check, ClipboardPaste, Download, FileUp, Loader2, Plus, Send, Truck, X } from "lucide-react";
+import { readInvoice } from "@/lib/invoice";
 import { cities, sellers } from "@/lib/data";
 import { bookOf, stores } from "@/lib/samples";
 import { lookupPin, type Town } from "@/lib/pin";
@@ -21,7 +22,7 @@ const cells = (line: string) => { const out: string[] = []; let cur = "", q = fa
 
 export default function BulkBook() {
   const s = useStore(), file = useRef<HTMLInputElement>(null);
-  const [cid, setCid] = useState(0), [pk, setPk] = useState(0), [drops, setDrops] = useState<Drop[]>([{ ...blank }]), [towns, setTowns] = useState<Record<string, Town>>({}), [paste, setPaste] = useState(false), [text, setText] = useState(""), [done, setDone] = useState<string[] | null>(null);
+  const [cid, setCid] = useState(0), [pk, setPk] = useState(0), [drops, setDrops] = useState<Drop[]>([{ ...blank }]), [towns, setTowns] = useState<Record<string, Town>>({}), [paste, setPaste] = useState(false), [text, setText] = useState(""), [done, setDone] = useState<string[] | null>(null), [over, setOver] = useState(false), [busy, setBusy] = useState("");
   const cust = sellers.find((x) => x.id === cid), book = cust ? bookOf(cust.company) : [], pickups = [...book.filter((a) => a.kind === "pickup"), ...stores], receivers = book.filter((a) => a.kind === "delivery").sort((a, b) => b.uses - a.uses), from = pickups[pk];
   const fromCity = cities.find((c) => c.city === from?.city), townOf = (pin: string) => cities.find((c) => c.pin === pin) ?? towns[pin];
   const learn = (pins: string[]) => pins.filter((p) => /^[1-9]\d{5}$/.test(p) && !townOf(p)).forEach((p) => lookupPin(p).then((t) => t && setTowns((x) => ({ ...x, [p]: t }))));
@@ -32,7 +33,20 @@ export default function BulkBook() {
   const picks = drops.map(pickOf), ready = picks.filter(Boolean).length, total = picks.reduce((n, q) => n + (q?.total ?? 0), 0), kgs = drops.reduce((n, d) => n + (+d.kg || 0), 0), boxes = drops.reduce((n, d) => n + (+d.boxes || 0), 0);
   const addRows = (rows: Drop[], how: string) => { if (!rows.length) return s.say("No rows could be read. The pincode must be 6 digits."); setDrops([...drops.filter((d) => d.name || d.pin || d.kg), ...rows]); learn(rows.map((r) => r.pin)); s.say(`${rows.length} ${rows.length === 1 ? "delivery" : "deliveries"} added from ${how}.`); };
   const fromTable = (lines: string[][]) => lines.filter((r) => r.length >= 4 && /^\d{6}$/.test(r[3] ?? "")).map((r): Drop => ({ name: r[0], phone: (r[1] ?? "").replace(/\D/g, "").slice(-10), address: r[2] ?? "", pin: r[3], boxes: String(Math.max(1, +r[4] || 1)), kg: String(+r[5] || ""), inv: r[6] ?? "", value: String(+(r[7] ?? "").replace(/[^\d.]/g, "") || ""), car: "auto" }));
-  const importCsv = async (f?: File) => { if (!f) return; const t = await f.text(); addRows(fromTable(t.split(/\r?\n/).filter(Boolean).map(cells)), "the file"); if (file.current) file.current.value = ""; };
+  // Any number of files at once: CSV or text files become rows; invoice PDFs and photos are read and the receiver (bill to) becomes one delivery each.
+  const takeFiles = async (list?: FileList | File[] | null) => {
+    const files = [...(list ?? [])]; if (!files.length) return; const rows: Drop[] = [], failed: string[] = []; let n = 0;
+    for (const f of files) { n++;
+      if (/\.(csv|txt|tsv)$/i.test(f.name) || f.type.startsWith("text/")) { const r = fromTable((await f.text()).split(/\r?\n/).filter(Boolean).map(cells)); if (r.length) rows.push(...r); else failed.push(f.name); continue; }
+      if (!/\.(pdf|png|jpe?g|webp)$/i.test(f.name) && !f.type.startsWith("image/") && f.type !== "application/pdf") { failed.push(f.name); continue; }
+      setBusy(`Reading invoice ${n} of ${files.length}: ${f.name}`);
+      try { const v = await readInvoice(f, process.env.NEXT_PUBLIC_BASE_PATH ?? ""), B = v.consignee; if (!B.company && !B.pin) { failed.push(f.name); continue; }
+        rows.push({ name: B.company || B.person, phone: B.mobile.replace(/\D/g, "").slice(-10), address: [B.address, B.address2].filter(Boolean).join(", "), pin: B.pin, boxes: String(Math.max(1, v.boxes || 1)), kg: v.kg ? String(v.kg) : "", inv: v.no, value: String(+String(v.value).replace(/[^\d.]/g, "") || ""), car: "auto" }); } catch { failed.push(f.name); }
+    }
+    setBusy(""); if (file.current) file.current.value = "";
+    if (rows.length) { setDrops((d) => [...d.filter((x) => x.name || x.pin || x.kg), ...rows]); learn(rows.map((r) => r.pin)); }
+    s.say(rows.length ? `${rows.length} ${rows.length === 1 ? "delivery" : "deliveries"} added from ${files.length} ${files.length === 1 ? "file" : "files"}.${failed.length ? ` Could not read: ${failed.join(", ")}.` : " Check weight and pincode on each row."}` : `Nothing could be read from ${failed.join(", ") || "the files"}.`);
+  };
   const sample = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([SAMPLE.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n")], { type: "text/csv" })); a.download = "jdac-bulk-pickup-sample.csv"; a.click(); URL.revokeObjectURL(a.href); };
   const addSaved = () => { const have = new Set(drops.map((d) => d.name + d.pin)), next = receivers.filter((r) => !have.has(r.label + r.pin)).slice(0, 5).map((r): Drop => ({ ...blank, name: r.label, phone: r.phone, address: r.address, pin: r.pin })); if (!next.length) return s.say("No more saved receivers for this customer."); addRows(next, "saved receivers"); };
   const create = () => {
@@ -64,9 +78,12 @@ export default function BulkBook() {
         </section>
         <section className="bb-card">
           <header><div><h2>Deliveries <i>{drops.length}</i></h2><p>Add them one by one, or bring many at once.</p></div></header>
-          <div className="bb-tools"><input ref={file} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => importCsv(e.target.files?.[0])} />
-            <button type="button" className="main" onClick={() => file.current?.click()}><FileUp size={14} />Import CSV file</button><button type="button" onClick={sample}><Download size={14} />Sample file</button>
-            <button type="button" disabled={!receivers.length} onClick={addSaved}><Plus size={14} />Saved receivers</button><button type="button" aria-expanded={paste} onClick={() => setPaste(!paste)}><ClipboardPaste size={14} />Paste rows</button></div>
+          <div className={"bb-drop" + (over ? " over" : "") + (busy ? " busy" : "")} role="button" tabIndex={0} onClick={() => !busy && file.current?.click()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.current?.click(); } }}
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (!busy) takeFiles(e.dataTransfer.files); }}>
+            <input ref={file} type="file" multiple accept=".csv,.txt,.tsv,.pdf,image/*,text/csv,text/plain,application/pdf" hidden onChange={(e) => takeFiles(e.target.files)} />
+            {busy ? <Loader2 size={20} className="spin" /> : <FileUp size={20} />}<div><b>{busy || "Drop CSV files or invoices here"}</b><small>{busy ? "Keep this page open." : "Any number of files together · CSV sheets add many rows · each invoice (PDF, photo or screenshot) adds one delivery · or click to choose"}</small></div></div>
+          <div className="bb-tools"><button type="button" onClick={sample}><Download size={14} />Sample file</button>
+            <button type="button" disabled={!receivers.length} onClick={addSaved}><Plus size={14} />Add saved receivers</button><button type="button" aria-expanded={paste} onClick={() => setPaste(!paste)}><ClipboardPaste size={14} />Paste from Excel</button></div>
           {paste && <div className="bb-paste"><textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={COLS.join(", ") + "\nMehta Hardware, 9000112201, 14 Ring Road, 395003, 2, 40, INV-1101, 18500"} aria-label="Paste deliveries" /><button type="button" onClick={() => { addRows(fromTable(text.split(/\n+/).map(cells)), "the pasted rows"); setText(""); setPaste(false); }}>Add these deliveries</button></div>}
           <datalist id="bb-recv">{receivers.map((r) => <option key={r.label + r.pin} value={r.label}>{r.city} {r.pin}</option>)}</datalist>
           <ul className="bb-list">{drops.map((d, i) => { const opts = options(d), q = picks[i], to = townOf(d.pin); return <li key={i} className={q ? "ok" : ""}>
