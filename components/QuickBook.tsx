@@ -208,30 +208,33 @@ export default function QuickBook() {
     const counts = { city: adrList(k, "city", c).length, cust: mineBook.length, all: everyBook.length }, tab = adrTab[k] || (counts.city ? "city" : counts.cust ? "cust" : "all");
     const query = adrQ[k].trim().toLowerCase(), hit = (o: Saved) => !query || [o.label, o.name, o.phone, o.address, o.address2 ?? "", o.city, o.pin].join(" ").toLowerCase().includes(query);
     const list = adrList(k, tab, c).filter(hit), inAll = query && tab !== "all" ? everyBook.filter(hit).length : 0;
-    const got = !!a.address.trim() && !isNew, picker = !isNew && (adrOpen[k] || !got), sel = got ? everyBook.find((o) => sameAddr(o, a)) : undefined;
+    // One step is open at a time: pickup first, then delivery. The other stays a single closed line.
+    const pkBusy = pkNew || adrOpen.pk || !pk.address.trim(), active = k === "pk" ? pkBusy : !pkBusy && (dlNew || adrOpen.dl || !dl.address.trim());
+    const got = !!a.address.trim() && !isNew, picker = active && !isNew, sel = got ? everyBook.find((o) => sameAddr(o, a)) : undefined;
     const use = (o: Saved) => {
-      setA(o); setAdrQ({ ...adrQ, [k]: "" }); setAdrOpen({ ...adrOpen, [k]: false }); setPend({ ...pend, [k]: false }); setNew(false);
+      setA(o); setAdrQ({ ...adrQ, [k]: "" }); setAdrOpen({ pk: false, dl: false }); setPend({ ...pend, [k]: false }); setNew(false);
       if (!c || o.city !== c.city || o.pin !== c.pin) { const city = cities.find((x) => x.city === o.city); if (city) { (k === "pk" ? setFrom : setTo)({ ...city, pin: o.pin || city.pin }); if (c && o.city !== c.city) s.say(`${title} changed to ${o.city}. Prices updated.`); } }
     };
     const save = () => {
       if (!a.name.trim() || a.phone.replace(/\D/g, "").length !== 10 || !a.address.trim()) return s.say("Enter full name, a 10-digit mobile number and address line 1.");
-      setExtra([{ ...a, label: (pend[k] && invCo[k]) || a.name.trim(), owner: cust?.name, kind: k === "pk" ? "pickup" : "delivery" }, ...extra.filter((o) => !sameAddr(o, a))]); setNew(false); setPend({ ...pend, [k]: false }); setAdrOpen({ ...adrOpen, [k]: false });
+      setExtra([{ ...a, label: (pend[k] && invCo[k]) || a.name.trim(), owner: cust?.name, kind: k === "pk" ? "pickup" : "delivery" }, ...extra.filter((o) => !sameAddr(o, a))]); setNew(false); setPend({ ...pend, [k]: false }); setAdrOpen({ pk: false, dl: false });
     };
     const tabs: [string, string, number][] = [["city", c ? `In ${c.city}` : "This city", counts.city], ["cust", "This customer", counts.cust], ["all", "All saved", counts.all]];
     return (
-      <div className={"nb-adr" + (got ? " ok" : "")}>
-        <div className="hd"><i>{got ? <Check size={12} strokeWidth={3.5} /> : n}</i><b>{title}</b>{c && <em>{c.city} · {a.pin || c.pin}</em>}<span className="grow" />
-          {got && <button type="button" aria-expanded={adrOpen[k]} onClick={() => setAdrOpen({ ...adrOpen, [k]: !adrOpen[k] })}>{adrOpen[k] ? "Close" : "Change"}</button>}
-          {!isNew && <button type="button" className="new" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); setAdrOpen({ ...adrOpen, [k]: false }); }}><Plus size={14} />New</button>}</div>
-        {got && !adrOpen[k] && <p className="sel"><b>{sel?.label ?? a.name}{fromInvoice && <em className="match">Matches invoice</em>}{sel?.uses ? <em>Used {sel.uses}×</em> : null}</b><small>{a.name} · {a.phone} · {[a.address, a.address2].filter(Boolean).join(", ")}, {a.city} {a.pin}</small></p>}
+      <div className={"nb-adr" + (got ? " ok" : "") + (active ? " open" : "")}>
+        <div className="hd"><i>{got ? <Check size={12} strokeWidth={3.5} /> : n}</i><b>{title} address</b>{c && <em>{c.city} · {a.pin || c.pin}</em>}<span className="grow" />
+          {got && <button type="button" aria-expanded={active} onClick={() => setAdrOpen({ pk: false, dl: false, [k]: !adrOpen[k] })}>{adrOpen[k] ? "Done" : "Change"}</button>}</div>
+        {got && !active && <p className="sel"><b>{sel?.label ?? a.name}{fromInvoice && <em className="match">Matches invoice</em>}</b><small>{a.name} · {a.phone} · {[a.address, a.address2].filter(Boolean).join(", ")}, {a.city} {a.pin}</small></p>}
+        {!got && !active && <p className="wait">Next step, after the pickup address</p>}
         {picker && <div className="nb-pickr">
-          <div className="nb-search sm"><Search size={15} /><input value={adrQ[k]} onChange={(e) => setAdrQ({ ...adrQ, [k]: e.target.value })} placeholder="Search name, mobile, area or pincode" aria-label={`Search saved addresses for ${title.toLowerCase()}`} /></div>
+          <div className="find"><div className="nb-search sm"><Search size={15} /><input value={adrQ[k]} onChange={(e) => setAdrQ({ ...adrQ, [k]: e.target.value })} placeholder="Search name, mobile, area or pincode" aria-label={`Search saved addresses for ${title.toLowerCase()}`} /></div>
+            <button type="button" className="new" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><Plus size={15} />New address</button></div>
           <div className="tabs" role="tablist">{tabs.map(([id, label, cnt]) => <button type="button" key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setAdrTab({ ...adrTab, [k]: id })}>{label}<i>{cnt}</i></button>)}</div>
           <ul>{list.slice(0, 30).map((o) => <li key={o.label + o.address + o.pin + o.phone}><button type="button" className={got && sameAddr(o, a) ? "on" : ""} onClick={() => use(o)}><b>{o.label}{o.kind === "store" && <em>Drop at store</em>}{o.uses ? <em>Used {o.uses}× · {o.last}</em> : null}</b><small>{o.name} · {o.phone} · {[o.address, o.address2].filter(Boolean).join(", ")}, {o.city} {o.pin}</small></button></li>)}
             {!list.length && <li className="note">{query ? `Nothing here for “${adrQ[k].trim()}”.` : tab === "city" ? `No saved address in ${c?.city ?? "this city"} yet.` : "No saved address yet."}{inAll > 0 && <button type="button" onClick={() => setAdrTab({ ...adrTab, [k]: "all" })}>See {inAll} in all saved</button>}</li>}</ul>
           {list.length > 0 && <small className="cnt">{list.length > 30 ? `Showing 30 of ${list.length} · type to narrow` : `${list.length} address${list.length === 1 ? "" : "es"}`} · most used first</small>}
         </div>}
-        {isNew && <div className="nb-grid">
+        {active && isNew && <div className="nb-grid form">
           <div className={pend[k] ? "wide nb-formhead inv" : "wide nb-formhead"}><b>{pend[k] ? `New address from invoice · ${invCo[k]}` : "New address"}</b>{pend[k] && <small>Not in saved addresses. Check each field, then verify and save.</small>}<button type="button" onClick={() => { setNew(false); setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>‹ Saved addresses</button></div>
           <label>Full name<input autoFocus value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Contact person" /></label>
           <label>Mobile number<input value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="10-digit mobile" /></label>
@@ -429,7 +432,7 @@ export default function QuickBook() {
               {addr(1, "Pickup", pk, setPk, from, pkNew, setPkNew, morePk, setMorePk, "pk")}
               {addr(2, "Delivery", dl, setDl, to, dlNew, setDlNew, moreDl, setMoreDl, "dl")}
             </div>
-            <div className="nb-adr inv"><div className="hd"><i>3</i><b>Invoice details</b><span className="grow" /><em>{chosen.name} · {rupee(chosen.total)}</em></div><div className="nb-grid">
+            <div className="nb-adr inv"><div className="hd"><i>3</i><b>Invoice details</b></div><div className="nb-grid">
               <label>Invoice no.<span className="nb-auto"><input value={f.invNo} onChange={set("invNo")} placeholder="INV-0001" /><button type="button" onClick={() => auto("invNo")}><Sparkles size={13} />Auto</button></span></label>
               <label>Order no.<span className="nb-auto"><input value={f.ord} onChange={set("ord")} placeholder="Auto on booking" /><button type="button" onClick={() => auto("ord")}><Sparkles size={13} />Auto</button></span></label>
               <label>Invoice value (₹)<input value={f.value} onChange={set("value")} inputMode="numeric" placeholder="0" /></label>
@@ -446,8 +449,6 @@ export default function QuickBook() {
                 </div>)}</div>
                 <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "" }])}>+ Add product</button>
               </div>
-              <div className="wide nb-rate"><div className="head"><b>Freight rate · {chosen.name}</b><small>{bill} kg × ₹{(chosen.total / bill).toFixed(2)}/kg · {chosen.label} · {chosen.eta}</small></div>
-                <ul className="brkup">{chosen.lines.map(([l, v]) => <li key={l}><span>{l}</span><b>{v < 0 ? "− " + rupee(-v) : rupee(v)}</b></li>)}<li className="tot"><span>Total · customer pays ({PAY[pay]})</span><b>{rupee(chosen.total)}</b></li><li className="earn"><span>You earn</span><b>{rupee(chosen.earn)}</b></li></ul></div>
             </div></div>
           </div>
           <div className="nb-pay">

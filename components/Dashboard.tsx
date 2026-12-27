@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Calculator, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { cities } from "@/lib/data";
 import { Unit, volumetric } from "@/lib/rates";
@@ -32,7 +32,7 @@ function RateCheck() {
   const all = a && b && bill > 0 ? carriers.filter((c) => c.mode !== "courier" || boxes === 1).map((c) => ({ ...c, total: Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), eta: c.days[zone] })).sort((x, y) => x.total - y.total) : [];
   return (
     <section className="db-card db-rate">
-      <header><div><h2>Rate and volumetric check</h2><p>Quick answer for a caller. Open New booking to book it.</p></div><Link href="/freight-calculator" className="db-link">Full calculator <ArrowRight size={13} /></Link></header>
+      <header><div><h2>Rate and volumetric check</h2><p>Quick answer for a caller. Open New booking to book it.</p></div><Link href="/create-order" className="db-link">Open New booking <ArrowRight size={13} /></Link></header>
       <div className="grid">
         <label>Pickup<select value={f.from} onChange={set("from")}>{cities.map((c) => <option key={c.pin} value={c.pin}>{c.city} · {c.pin}</option>)}</select></label>
         <label>Delivery<select value={f.to} onChange={set("to")}>{cities.map((c) => <option key={c.pin} value={c.pin}>{c.city} · {c.pin}</option>)}</select></label>
@@ -56,8 +56,7 @@ export default function Dashboard() {
       <div className="db-head">
         <div><small>Dashboard</small><h1>{partner.name}</h1><p>JDAC Franchise {partner.city} · {periods[p]}</p></div>
         <div className="db-seg" role="group" aria-label="Period">{periods.map((x, i) => <button type="button" key={x} className={i === p ? "on" : ""} aria-pressed={i === p} onClick={() => setP(i)}>{x}</button>)}</div>
-        <Link href="/freight-calculator" className="db-ghost"><Calculator size={16} />Freight calculator</Link>
-        <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking</Link>
+        <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking · Check freight</Link>
       </div>
       <div className="db-kpis">
         <Link href="/passbook" className="db-rev"><div><small>Booking revenue · {periods[p]}</small><b>{rupee(revenue.n[p])}</b><i>{revenue.d[p] > 0 ? "+" : ""}{revenue.d[p]}% {versus[p]}</i></div>
