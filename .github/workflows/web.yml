@@ -7,7 +7,7 @@ on:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: false }
 env:
-  PREVIEW_BRANCHES: "himanshu-dev"   # space-separated; add more branch names here
+  PREVIEW_BRANCHES: "himanshu-dev boss-dev"   # space-separated; add more branch names here
 jobs:
   build:
     runs-on: ubuntu-latest

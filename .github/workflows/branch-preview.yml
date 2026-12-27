@@ -1,7 +1,7 @@
 name: Branch preview
 # When a preview branch changes, rebuild the whole site from main so /<branch>/ is refreshed.
 on:
-  push: { branches: [himanshu-dev] }
+  push: { branches: [himanshu-dev, boss-dev] }
 permissions: { actions: write, contents: read }
 jobs:
   refresh:
