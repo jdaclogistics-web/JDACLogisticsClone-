@@ -7,10 +7,10 @@ import { allPast, type Past } from "@/lib/samples";
 import { useStore } from "./Store";
 
 // Sample orders with a stage each, so the dashboard journey and the header search can open this page on the right list.
-const stageOf = (o: Past, i: number) => (o.status === "Booked" ? (i % 2 ? "Pending Pickup" : "New") : o.status === "In transit" ? (i % 3 === 0 ? "Out For Delivery" : "In Transit") : o.status === "Returned" ? "RTO Delivered" : "Delivered");
+const stageOf = (o: Past, i: number) => (o.status === "Booked" ? ["New", "Manifested", "Pending Pickup"][i % 3] : o.status === "In transit" ? (i % 3 === 0 ? "Out For Delivery" : "In Transit") : o.status === "Returned" ? "RTO Delivered" : "Delivered");
 const orders = allPast.map((o, i) => ({ ...o, stage: stageOf(o, i), type: o.boxes > 1 || o.kg > 20 ? "B2B" : "B2C" }));
 const count = (l: string) => (l === "All" ? orders.length : orders.filter((o) => o.stage === l).length);
-const groups: [string, string[]][] = [["Shipment Booking", ["New"]], ["Shipment Journey", ["Pending Pickup", "In Transit", "Out For Delivery", "Delivered"]], ["NDR Exceptions", ["NDR", "RTO Transit", "RTO Delivered"]], ["View All", ["All", "Cancelled"]]];
+const groups: [string, string[]][] = [["Shipment Booking", ["New", "Manifested"]], ["Shipment Journey", ["Pending Pickup", "In Transit", "Out For Delivery", "Delivered"]], ["NDR Exceptions", ["NDR", "RTO Transit", "RTO Delivered"]], ["View All", ["All", "Cancelled"]]];
 const cols = ["Order Details", "Pickup Details", "Delivery Details", "Package", "Status & Tracking", "Action"];
 
 export default function Orders() {
@@ -39,7 +39,7 @@ export default function Orders() {
           {[o.from, o.to].map((p, i) => <td key={i}><div className="party"><b>{p.label}</b><em>{p.phone}</em></div><small>{p.name}</small><small>{p.address}</small><strong>{p.city.toUpperCase()}, {p.pin}</strong></td>)}
           <td><b>{o.boxes} {o.boxes === 1 ? "Box" : "Boxes"} - <span className={o.type === "B2B" ? "b2b" : "b2c"}>({o.type})</span></b><small>Dead wt.: <b>{o.kg}.00 Kg</b></small>
             <span className="amt">{money(o.amount)} <i className={o.pay === "To pay" ? "cod" : "pre"}>{o.pay}</i></span></td>
-          <td><span className="new">{o.stage}</span><b>{o.carrier}</b><small>AWB: {o.awb}</small>{o.status === "Delivered" && <em className="hub">Delivered in {o.days} days</em>}</td>
+          <td><span className={"new st-" + o.stage.toLowerCase().replace(/ /g, "")}>{o.stage}</span><b>{o.carrier}</b><small>AWB: {o.awb}</small>{o.status === "Delivered" && <em className="hub">Delivered in {o.days} days</em>}</td>
           <td><span className="ship"><button onClick={() => s.sample("Track " + o.no)}>Track</button><button aria-label="More actions" onClick={() => s.sample("More actions")}><EllipsisVertical size={15} /></button></span></td>
         </tr>)}{!rows.length && <tr><td colSpan={7} className="none">No orders found</td></tr>}{found.length > rows.length && <tr><td colSpan={7} className="none">Showing 25 of {found.length} · search to narrow</td></tr>}</tbody>
       </table></div>

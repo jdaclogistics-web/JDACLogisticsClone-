@@ -33,7 +33,8 @@ const DRAFT = "jdac-booking-draft";
 const noCard = { name: "", address: "", address2: "", pin: "", city: "" };
 const noAddr: Addr = { name: "", phone: "", address: "", pin: "", city: "" };
 const blank = { invNo: "", ord: "", value: "", eway: "", cod: "" };
-type Shipper = { name: string; mobile: string; email: string; gst: string; addr: CardAddr; like: string[] } | null;
+type ShipOne = { name: string; mobile: string; email: string; gst: string; addr: CardAddr };
+type Shipper = (ShipOne & { like: string[]; alt?: ShipOne }) | null;
 type CardAddr = { name: string; address: string; address2: string; pin: string; city: string } | null;
 type Item = { name: string; qty: string; hsn: string; rate: string };
 const sumItems = (list: Item[]) => list.reduce((n, x) => n + (+x.qty || 0) * (+x.rate || 0), 0);
@@ -233,7 +234,7 @@ export default function QuickBook() {
           const hit = x.address ? bookFor.find((o) => (x.pin && o.pin === x.pin && key(o.address) === key(x.address)) || (x.phone && o.phone === x.phone && o.city === x.city)) : undefined;
           setNew(false); if (hit) { setA(hit); return false; } const some = !!(x.address || x.name || x.phone); setA(some ? x : { ...noAddr, pin: x.pin, city: x.city }); return some;
         };
-        const pA = asAddr(A, ta), dA = asAddr(B, tb); setShipper(!cust && !known && !mine && (A.company || A.mobile) ? { name: A.company, mobile: A.mobile, email: A.email, gst: A.gstin, addr: pA.address ? { name: A.person || A.company, address: pA.address, address2: pA.address2 ?? "", pin: pA.pin, city: pA.city } : null, like } : null);
+        const pA = asAddr(A, ta), dA = asAddr(B, tb); setShipper(!cust && !known && !mine && (A.company || A.mobile) ? { name: A.company, mobile: A.mobile, email: A.email, gst: A.gstin, addr: pA.address ? { name: A.person || A.company, address: pA.address, address2: pA.address2 ?? "", pin: pA.pin, city: pA.city } : null, like, alt: B.company || B.mobile ? { name: B.company, mobile: B.mobile, email: B.email, gst: B.gstin, addr: dA.address ? { name: B.person || B.company, address: dA.address, address2: dA.address2 ?? "", pin: dA.pin, city: dA.city } : null } : undefined } : null);
         const pendPk = place(pA, "pk", setPk, setPkNew), pendDl = place(dA, "dl", setDl, setDlNew);
         setPend({ pk: pendPk, dl: pendDl }); setInvCo({ pk: A.company, dl: B.company }); setAdrOpen({ pk: false, dl: false }); if (ta) setFrom(ta); if (tb) setTo(tb);
         if (v.kg) setKg(v.kg); if (v.boxes) setRows([{ l: "", b: "", h: "", q: v.boxes }]); setMiss({ kg: !v.kg, boxes: !v.boxes });
@@ -443,11 +444,12 @@ export default function QuickBook() {
                 <b>{shipper.name || "Name not found"}</b><span>{[shipper.mobile, shipper.gst && "GSTIN " + shipper.gst, shipper.addr && [shipper.addr.address, shipper.addr.city, shipper.addr.pin].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
                 <div><button type="button" className="nb-orange" onClick={() => { setNu({ name: shipper.name, mobile: shipper.mobile, email: shipper.email, gst: shipper.gst }); setCardAddr(shipper.addr); setAdding(true); setListOpen(false); }}><Plus size={14} />Add as new customer</button>
                   {shipper.like.map((n) => <button type="button" key={n} onClick={() => { const x = sellers.find((q) => q.company === n); if (x) { setCust({ name: x.company, mobile: x.mobile }); setShipper(null); } }}>Use {n}</button>)}
-                  <button type="button" onClick={() => setListOpen(true)}>Choose another</button></div>
+                  {shipper.alt && <button type="button" title="The invoice was read the other way round" onClick={() => { const { like: _l, alt, ...me } = shipper; void _l; setShipper({ ...alt!, like: [], alt: me }); }}>Customer is {shipper.alt.name || shipper.alt.mobile} instead</button>}
+                  <button type="button" onClick={() => setListOpen(true)}>Choose another</button><button type="button" onClick={() => setShipper(null)}>Ignore</button></div>
               </div>}
               {adding && <div className="nb-new">
-                <span className="span head">{shipper && nu.name === shipper.name ? "New customer from the invoice" : "New walk-in customer"}<input ref={cardFile} type="file" accept="image/*" capture="environment" hidden onChange={(e) => scanCard(e.target.files?.[0])} />
-                  <button type="button" className="card" disabled={scan >= 0} onClick={() => cardFile.current?.click()}><Camera size={14} />{scan >= 0 ? `Reading card… ${scan}%` : "Scan visiting card"}</button><button type="button" aria-label="Close" onClick={() => setAdding(false)}><X size={15} /></button></span>
+                <span className="span head">{shipper && nu.name === shipper.name ? "New customer from the invoice" : "New walk-in customer"}<input ref={cardFile} type="file" accept="image/*" hidden onChange={(e) => { scanCard(e.target.files?.[0]); e.target.value = ""; }} />
+                  <button type="button" className="card" disabled={scan >= 0} onClick={() => cardFile.current?.click()}><Camera size={14} />{scan >= 0 ? `Reading card… ${scan}%` : "Scan visiting card"}</button><button type="button" className="card clr" onClick={() => { setNu({ name: "", mobile: "", email: "", gst: "" }); setCardAddr(null); }}>Clear form</button><button type="button" aria-label="Close" onClick={() => setAdding(false)}><X size={15} /></button></span>
                 <label className="span"><span>Name / business name</span><input autoFocus value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="Full name / business name" aria-label="Full name or business name" /></label>
                 <label><span>Mobile number</span><input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="Mobile number" aria-label="Mobile number" onKeyDown={(e) => { if (e.key === "Enter") register(); }} /></label>
                 <label><span>Email ID <i>optional</i></span><input value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} inputMode="email" placeholder="Email ID (optional)" aria-label="Email ID, optional" /></label>

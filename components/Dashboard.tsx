@@ -14,9 +14,9 @@ import { FRANCHISE_MARGIN, modes } from "./QuickBook";
 const periods = ["Today", "Yesterday", "This week", "This month", "Custom"], versus = ["vs yesterday", "vs day before", "vs previous 7 days", "vs last month", "vs the period before"];
 // Figures are counted from the franchise's own bookings (sample orders until the API is connected), for the chosen period and customer.
 const DAY = 86400000, NOW = Date.UTC(2026, 11, 27), iso = (t: number) => new Date(t).toISOString().slice(0, 10);
-const stageOf = (o: (typeof allPast)[number], i: number) => (o.status === "Booked" ? (i % 2 ? "Pending Pickup" : "New") : o.status === "In transit" ? (i % 3 === 0 ? "Out For Delivery" : "In Transit") : o.status === "Returned" ? "RTO Delivered" : "Delivered");
+const stageOf = (o: (typeof allPast)[number], i: number) => (o.status === "Booked" ? ["New", "Manifested", "Pending Pickup"][i % 3] : o.status === "In transit" ? (i % 3 === 0 ? "Out For Delivery" : "In Transit") : o.status === "Returned" ? "RTO Delivered" : "Delivered");
 const rowsAll = allPast.map((o, i) => ({ o, stage: stageOf(o, i) })), ndrAwb = new Set(ndrSeed.map((r) => r.o.awb));
-const stages: [string, string, string, typeof Package][] = [["Booked", "New", "#23408e", Package], ["Pending pickup", "Pending Pickup", "#3b82f6", ClipboardList], ["In transit", "In Transit", "#f05a25", Truck], ["Out for delivery", "Out For Delivery", "#b26a00", MapPin], ["Delivered", "Delivered", "#0b7a55", CircleCheck]];
+const stages: [string, string, string, typeof Package][] = [["New", "New", "#23408e", Package], ["Manifested", "Manifested", "#6366f1", ClipboardList], ["Pending pickup", "Pending Pickup", "#3b82f6", PackageCheck], ["In transit", "In Transit", "#f05a25", Truck], ["Out for delivery", "Out For Delivery", "#b26a00", MapPin], ["Delivered", "Delivered", "#0b7a55", CircleCheck]];
 const pct = (now: number, was: number) => (was ? Math.round(((now - was) / was) * 100) : now ? 100 : 0);
 const rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
