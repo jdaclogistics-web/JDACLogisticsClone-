@@ -22,8 +22,10 @@ export function parseCard(text: string): Card {
   return { company, person, mobile, email, gstin, address: one, address2: parts.slice(i).join(", ").slice(0, 50), pin, raw: all };
 }
 
-export async function readCard(file: File, base: string, onProgress?: (pct: number) => void): Promise<Card> {
+// Text of an image (or a canvas), read in the browser.
+export async function ocrText(src: File | HTMLCanvasElement, base: string, onProgress?: (pct: number) => void): Promise<string> {
   const { createWorker } = await import("tesseract.js"), root = window.location.origin + base + "/ocr";
   const worker = await createWorker("eng", 1, { workerPath: root + "/worker.min.js", corePath: root, langPath: root, logger: (m) => { if (m.status === "recognizing text") onProgress?.(Math.round(m.progress * 100)); } });
-  try { const { data } = await worker.recognize(file); return parseCard(data.text); } finally { await worker.terminate(); }
+  try { const { data } = await worker.recognize(src); return data.text; } finally { await worker.terminate(); }
 }
+export const readCard = async (file: File, base: string, onProgress?: (pct: number) => void): Promise<Card> => parseCard(await ocrText(file, base, onProgress));

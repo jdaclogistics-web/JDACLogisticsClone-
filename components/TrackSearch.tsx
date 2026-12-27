@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Phone, Search, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Search, Send, X } from "lucide-react";
 import { allPast, dayText, type Past } from "@/lib/samples";
 
 // Header search: when a customer calls, type the AWB, order number, their name or mobile, the receiver or a city,
@@ -17,6 +17,14 @@ export default function TrackSearch() {
     document.addEventListener("mousedown", away); return () => document.removeEventListener("mousedown", away);
   }, []);
   const term = q.trim().toLowerCase().replace(/^#/, ""), hits = term.length > 1 ? allPast.filter((o) => text(o).includes(term)) : [];
+  const [copied, setCopied] = useState("");
+  // Public status link for the customer: no login needed.
+  const link = (o: Past) => `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/track/?awb=${o.awb}`;
+  const copy = (key: string, text: string) => {
+    const legacy = () => { const t = document.createElement("textarea"); t.value = text; t.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch {} t.remove(); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
+    setCopied(key); setTimeout(() => setCopied(""), 2000);
+  };
   const close = () => { setOpen(false); setWide(false); setSel(null); setQ(""); };
   return (
     <div className={wide ? "ts wide" : "ts"} ref={box}>
@@ -34,9 +42,12 @@ export default function TrackSearch() {
           <div className="hd"><button type="button" aria-label="Back to results" onClick={() => setSel(null)}><ArrowLeft size={16} /></button><span><b>{sel.no} · AWB {sel.awb}</b><small>{sel.carrier} · {sel.mode} · booked {sel.date}</small></span><i className={"st " + sel.status.toLowerCase().replace(" ", "")}>{sel.status}</i></div>
           {sel.status === "Returned" ? <p className="ret">Returned to the sender. Delivery could not be completed.</p> :
             <ol>{steps.map((s, i) => <li key={s} className={i <= at(sel) ? "done" : ""}><i>{i <= at(sel) && <Check size={11} strokeWidth={3.5} />}</i><span>{s}</span><small>{i === 0 ? sel.date : i === 4 && sel.status === "Delivered" ? dayText(sel.ts + sel.days * 864e5) : ""}</small></li>)}</ol>}
-          <dl><div><dt>From</dt><dd>{sel.cust}<small>{sel.from.city} {sel.from.pin}</small></dd></div><div><dt>To</dt><dd>{sel.to.label}<small>{sel.to.name} · {sel.to.city} {sel.to.pin}</small></dd></div>
+          <dl><div><dt>From · customer</dt><dd>{sel.cust}<small>{sel.mobile} · {sel.from.city} {sel.from.pin}</small></dd></div><div><dt>To · receiver</dt><dd>{sel.to.label}<small>{sel.to.name} · {sel.to.phone} · {sel.to.city} {sel.to.pin}</small></dd></div>
             <div><dt>Shipment</dt><dd>{sel.kg} kg · {sel.boxes} {sel.boxes === 1 ? "box" : "boxes"}<small>Invoice {sel.invNo}</small></dd></div><div><dt>Freight</dt><dd>₹{sel.amount.toLocaleString("en-IN")}<small>{sel.pay}</small></dd></div></dl>
-          <p className="acts"><a href={"tel:+91" + sel.mobile}><Phone size={14} />Call customer</a><a href={"tel:+91" + sel.to.phone}><Phone size={14} />Call receiver</a><Link href={"/all-orders?q=" + sel.awb} onClick={close}>Open in orders</Link></p>
+          <p className="acts"><button type="button" className="main" onClick={() => copy("link", link(sel))}>{copied === "link" ? <Check size={14} /> : <Copy size={14} />}{copied === "link" ? "Link copied" : "Copy tracking link"}</button>
+            <a className="wa" href={`https://wa.me/91${sel.mobile}?text=${encodeURIComponent(`JDAC Logistics · Track your shipment ${sel.awb}\n${link(sel)}`)}`} target="_blank" rel="noreferrer"><Send size={14} />Send link</a>
+            <button type="button" onClick={() => copy("awb", sel.awb)}>{copied === "awb" ? "Copied" : "Copy AWB"}</button><Link href={"/all-orders?q=" + sel.awb} onClick={close}>Open in orders</Link></p>
+          <small className="ts-cnt">The link opens the status page without any login. It shows the stage, cities and transporter only.</small>
         </div>}
       </div>}
     </div>

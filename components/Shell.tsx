@@ -31,6 +31,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} }, []);
   const rail = (v: boolean) => { setMini(v); try { localStorage.setItem("jdac-menu", v ? "mini" : "full"); } catch {} };
   useEffect(() => { setOpen(current); setMenu(false); }, [path, current]);
+  // The public tracking page is shown without the panel menu or header.
+  if (path === "/track") return <>{children}</>;
   return (
     <div className={mini ? "shell railed" : "shell"}>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}

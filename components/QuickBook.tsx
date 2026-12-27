@@ -6,6 +6,7 @@ import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
 import { transporterId } from "@/lib/transporters";
 import { readCard } from "@/lib/card";
+import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
 import { DOCS, docImage, docPage, type DocBooking, type DocKind } from "@/lib/docs";
 import { partner } from "@/lib/brand";
 import { useStore } from "./Store";
@@ -28,8 +29,6 @@ type CardAddr = { name: string; address: string; address2: string; pin: string; 
 type Item = { name: string; qty: string; hsn: string; rate: string };
 const sumItems = (list: Item[]) => list.reduce((n, x) => n + (+x.qty || 0) * (+x.rate || 0), 0);
 const oneItem: Item[] = [{ name: "", qty: "1", hsn: "", rate: "" }];
-// Sample lines an invoice reader would return.
-const sampleItems: Item[] = [["Mango pickle jar 1 kg", "24", "2001", "450"], ["Lemon pickle jar 500 g", "36", "2001", "250"], ["Mixed pickle jar 1 kg", "12", "2001", "480"], ["Garlic chutney 200 g", "48", "2103", "120"], ["Papad pack 250 g", "40", "1905", "90"], ["Gift hamper box", "6", "4819", "1680"]].map(([name, qty, hsn, rate]) => ({ name, qty, hsn, rate }));
 const noSvc = { cod: false, appt: false, pack: false };
 // Insurance: owner risk (no charge), carrier risk, or a third-party policy. Rates here are samples.
 // Franchise price control: the franchise may give up to 5% off or add up to 30% on the freight. The markup is the franchise's own extra earning.
@@ -66,12 +65,6 @@ export const carriers = [
   { id: "courier", name: "Courier Express", mode: "courier", badge: "Single box", star: false, kg: 22, rank: 3, days: ["1 day", "2 days", "3–4 days"], door: [true, true] },
   { id: "air", name: "Air Cargo", mode: "air", badge: "Express", star: false, kg: 85, rank: 1, days: ["Same day", "Next day", "1–2 days"], door: [true, true] },
 ];
-// Sample of what the invoice reader returns. The invoice header is the consignor (name, address, email, GSTIN); the "Ship to" block is the consignee.
-const sampleInvoice = {
-  no: "INV-1042", value: "45000",
-  consignor: { name: "Kabir Joshi", company: "Peepal Tree Pickles Co.", phone: "9000000102", email: "accounts@peepaltree.example", gstin: "27ABCDE1234F1Z5", address: "12 Lokmanya Nagar, Sadashiv Peth", address2: "", pin: "411030", city: "Pune" },
-  consignee: { name: "Hetal Shah", company: "Sabarmati Kitchenware", phone: "9000000321", email: "purchase@sabarmatikitchen.example", gstin: "24ABCDE5678G1Z2", address: "14 Ashram Road", address2: "Near Income Tax Circle", pin: "380009", city: "Ahmedabad" },
-};
 const GST = 0.18, rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 export default function QuickBook() {
@@ -83,6 +76,7 @@ export default function QuickBook() {
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [qsel, setQsel] = useState<string[] | null>(null), [copied, setCopied] = useState("");
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101);
+  const [invScan, setInvScan] = useState(-1), [inv, setInv] = useState<Invoice | null>(null), [invMore, setInvMore] = useState(false), [invShow, setInvShow] = useState<"auto" | "open" | "closed">("auto");
   const cardFile = useRef<HTMLInputElement>(null), [scan, setScan] = useState(-1), [cardAddr, setCardAddr] = useState<CardAddr>(null), [ewayLater, setEwayLater] = useState(false);
   const [adrOpen, setAdrOpen] = useState({ pk: false, dl: false }), [adrTab, setAdrTab] = useState({ pk: "", dl: "" });
   // Opened from the dashboard rate check: /create-order?from=PIN&to=PIN&kg=..&boxes=.. arrives with the route and weight filled.
@@ -176,21 +170,36 @@ export default function QuickBook() {
   };
   const place = (c: City) => { setQ(""); if (sheet === "from") { setPk(noAddr); setPkNew(false); } else { setDl(noAddr); setDlNew(false); } if (sheet === "from") { setFrom(c); setSheet(to ? "" : "to"); } else { setTo(c); setSheet(""); } setDone(false); setView("prices"); };
   const book = (id: string) => { setPick(id); setDone(false); setStage(""); setQuote(false); setView("prices"); setAdrOpen({ pk: false, dl: false }); if (!pk.address && pkDefault) setPk(pkDefault); else if (!pk.pin && from) setPk({ ...pk, pin: from.pin, city: from.city }); if (!dl.pin && to) setDl({ ...dl, pin: to.pin, city: to.city }); setTimeout(() => bookRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
-  // Sample only: a real build sends the file to an invoice reader and fills the same fields from its answer.
-  const readInvoice = () => {
-    const { consignor: a, consignee: b } = sampleInvoice, known = sellers.find((x) => x.company === a.company);
-    setCust({ name: a.company, mobile: a.phone }); const ca = cities.find((c) => c.city === a.city), cb = cities.find((c) => c.city === b.city); setFrom(ca ? { ...ca, pin: a.pin } : null); setTo(cb ? { ...cb, pin: b.pin } : null);
-    // Both addresses on the invoice are shown straight away as the pickup and the delivery, so the agent can continue. An address that is not
-    // in the saved list yet is added to it under the company name; "Edit" on the step lets the agent correct any field.
-    const pA: Addr = { name: a.name, phone: a.phone, address: a.address, address2: a.address2, email: a.email, gstin: a.gstin, pin: a.pin, city: a.city }, dA: Addr = { name: b.name, phone: b.phone, address: b.address, address2: b.address2, email: b.email, gstin: b.gstin, pin: b.pin, city: b.city };
-    const samePk = !!known && known.address === a.address && known.pin === a.pin, sameDl = sellers.some((x) => x.address === b.address && x.pin === b.pin);
-    setPk(pA); setDl(dA); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setAdrOpen({ pk: false, dl: false }); setInvCo({ pk: a.company, dl: b.company });
-    if (!samePk) setMorePk([{ ...pA, label: a.company, owner: a.company, kind: "pickup" }, ...morePk.filter((o) => o.address !== pA.address)]);
-    if (!sameDl) setMoreDl([{ ...dA, label: b.company, owner: a.company, kind: "delivery" }, ...moreDl.filter((o) => o.address !== dA.address)]);
-    setMiss({ kg: true, boxes: true }); setInvOpen(true); setEdit(""); setPick(""); setF({ ...blank, invNo: sampleInvoice.no, value: sampleInvoice.value }); setItems(sampleItems);
-    setFromInvoice(true); setDone(false); setAdding(false); setSheet(""); setStage(""); if (file.current) file.current.value = "";
-    s.say("Sample invoice read. Check weight and boxes, then pick a transporter.");
+  // Invoice → booking. The file is read in the browser (lib/invoice.ts). Whatever is found is filled in; whatever is not found is listed for the agent.
+  // An address that is already saved is selected directly. A new one is only proposed: the agent confirms it with the customer before it is used.
+  const readInvoice = async (file?: File) => {
+    if (!file) return; setInvScan(0);
+    try {
+      const v = await readInvoiceFile(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", setInvScan), A = v.consignor, B = v.consignee;
+      if (!v.no && !v.value && !A.gstin && !A.pin && !B.pin && !A.company && !B.company) { s.say("Could not read this invoice. Try a sharper, straight photo or the PDF, or fill the details by hand."); }
+      else {
+        const townOf = (x: InvParty) => { const c = cities.find((q) => q.pin === x.pin) ?? cities.find((q) => new RegExp("\\b" + q.city + "\\b", "i").test(x.raw)); return c ? { ...c, pin: x.pin || c.pin } : null; };
+        const ta = townOf(A), tb = townOf(B), strip = (x: InvParty, t: City | null) => { const parts = [x.address, x.address2].filter(Boolean).join(", ").split(/\s*,\s*/).filter((q) => !t || ![t.city.toLowerCase(), t.state.toLowerCase()].includes(q.toLowerCase())); let one = "", i = 0; for (; i < parts.length; i++) { const next = one ? one + ", " + parts[i] : parts[i]; if (next.length > ADDR_MAX && one) break; one = next.slice(0, ADDR_MAX); } return [one, parts.slice(i).join(", ").slice(0, ADDR_MAX)]; };
+        const asAddr = (x: InvParty, t: City | null): Addr => { const [l1, l2] = strip(x, t); return { name: x.person || x.company, phone: x.mobile, address: l1, address2: l2, email: x.email, gstin: x.gstin, pin: x.pin || t?.pin || "", city: t?.city ?? "" }; };
+        const known = sellers.find((x) => (A.company && x.company.toLowerCase().replace(/[^a-z]/g, "").includes(A.company.toLowerCase().replace(/[^a-z]/g, "").slice(0, 12))) || (A.mobile && x.mobile === A.mobile));
+        const who = cust ?? (known ? { name: known.company, mobile: known.mobile } : A.company || A.mobile ? { name: A.company || "Customer from invoice", mobile: A.mobile, email: A.email || undefined } : null);
+        if (!cust && who) setCust(who);
+        const bookFor = [...morePk, ...moreDl, ...(who ? bookOf(who.name) : []), ...allBook, ...stores], key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14);
+        const place = (x: Addr, k: "pk" | "dl", setA: (a: Addr) => void, setNew: (b: boolean) => void) => {
+          const hit = x.address ? bookFor.find((o) => (x.pin && o.pin === x.pin && key(o.address) === key(x.address)) || (x.phone && o.phone === x.phone && o.city === x.city)) : undefined;
+          setNew(false); if (hit) { setA(hit); return false; } setA(x.address ? x : { ...noAddr, pin: x.pin, city: x.city }); return !!x.address;
+        };
+        const pA = asAddr(A, ta), dA = asAddr(B, tb), pendPk = place(pA, "pk", setPk, setPkNew), pendDl = place(dA, "dl", setDl, setDlNew);
+        setPend({ pk: pendPk, dl: pendDl }); setInvCo({ pk: A.company, dl: B.company }); setAdrOpen({ pk: false, dl: false }); if (ta) setFrom(ta); if (tb) setTo(tb);
+        if (v.kg) setKg(v.kg); if (v.boxes) setRows([{ l: "", b: "", h: "", q: v.boxes }]); setMiss({ kg: !v.kg, boxes: !v.boxes });
+        setF({ ...blank, invNo: v.no, value: v.value || (sumItems(v.items) ? String(sumItems(v.items)) : ""), eway: v.eway }); setItems(v.items.length ? v.items : oneItem); if (v.eway) setEwayLater(false);
+        setInv(v); setFromInvoice(true); setInvOpen(true); setInvMore(true); setInvShow("auto"); setEdit(""); setPick(""); setDone(false); setAdding(false); setSheet(""); setStage(""); setView("prices");
+        s.say(ta && tb ? "Invoice read. Check what was found, then pick a transporter." : "Invoice read. Some details were not found. Check the list and fill the rest.");
+      }
+    } catch { s.say("The invoice reader could not start. Check the internet connection and try again."); }
+    setInvScan(-1); if (file && fileRefClear) fileRefClear();
   };
+  const fileRefClear = () => { if (file.current) file.current.value = ""; };
   const confirm = () => {
     const bad = (a: Addr) => !a.name.trim() || a.phone.replace(/\D/g, "").length < 10 || !a.address.trim();
     const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : pend.pk ? "Verify and save the pickup address read from the invoice" : pend.dl ? "Verify and save the delivery address read from the invoice" : !items.some((x) => x.name.trim()) ? "Add at least one product" : "";
@@ -221,10 +230,11 @@ export default function QuickBook() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
     setCopied(key); setTimeout(() => setCopied(""), 2200);
   };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); };
   // Products carry a rate; once any rate is entered the invoice value is the sum of quantity × rate and is no longer typed by hand.
-  const putItems = (next: Item[]) => { setItems(next); const t = sumItems(next); if (t > 0 || sumItems(items) > 0) setF((v) => ({ ...v, value: t > 0 ? String(t) : "" })); };
-  const item = (i: number, patch: Partial<Item>) => putItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x))), priced = sumItems(items) > 0;
+  const invTotal = fromInvoice && !!inv?.value;
+  const putItems = (next: Item[]) => { setItems(next); const t = sumItems(next); if (!invTotal && (t > 0 || sumItems(items) > 0)) setF((v) => ({ ...v, value: t > 0 ? String(t) : "" })); };
+  const item = (i: number, patch: Partial<Item>) => putItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x))), priced = sumItems(items) > 0 && !invTotal;
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const Seg = ({ v, opts, on }: { v: string; opts: string[]; on: (x: string) => void }) => <div className="nb-seg" role="group">{opts.map((o) => <button type="button" key={o} className={o === v ? "on" : ""} aria-pressed={o === v} onClick={() => on(o)}>{o}</button>)}</div>;
@@ -243,15 +253,13 @@ export default function QuickBook() {
     const counts = { city: adrList(k, "city", c).length, cust: mineBook.length, all: everyBook.length }, tab = adrTab[k] || (counts.city ? "city" : counts.cust ? "cust" : "all");
     const query = adrQ[k].trim().toLowerCase(), hit = (o: Saved) => !query || [o.label, o.name, o.phone, o.address, o.address2 ?? "", o.city, o.pin].join(" ").toLowerCase().includes(query);
     const list = adrList(k, tab, c).filter(hit), inAll = query && tab !== "all" ? everyBook.filter(hit).length : 0;
-    // One step is open at a time: pickup first, then delivery. The other stays a single closed line.
-    const pkBusy = pkNew || adrOpen.pk || !pk.address.trim(), active = k === "pk" ? pkBusy : !pkBusy && (dlNew || adrOpen.dl || !dl.address.trim());
-    const got = !!a.address.trim() && !isNew, picker = active && !isNew, sel = got ? everyBook.find((o) => sameAddr(o, a)) : undefined;
+    const active = k === "pk" ? pkBusy : !pkBusy && dlBusy, got = k === "pk" ? pkGot : dlGot, picker = active && !isNew && !pend[k], sel = got ? everyBook.find((o) => sameAddr(o, a)) : undefined;
     const use = (o: Saved) => {
       setA(o); setAdrQ({ ...adrQ, [k]: "" }); setAdrOpen({ pk: false, dl: false }); setPend({ ...pend, [k]: false }); setNew(false);
       if (!c || o.city !== c.city || o.pin !== c.pin) { const city = cities.find((x) => x.city === o.city); if (city) { (k === "pk" ? setFrom : setTo)({ ...city, pin: o.pin || city.pin }); if (c && o.city !== c.city) s.say(`${title} changed to ${o.city}. Prices updated.`); } }
     };
     const save = () => {
-      if (!a.name.trim() || a.phone.replace(/\D/g, "").length !== 10 || !a.address.trim()) return s.say("Enter full name, a 10-digit mobile number and address line 1.");
+      if (!a.name.trim() || a.phone.replace(/\D/g, "").length !== 10 || !a.address.trim()) { if (!isNew) setNew(true); return s.say("Enter full name, a 10-digit mobile number and address line 1."); }
       setExtra([{ ...a, label: (pend[k] && invCo[k]) || a.name.trim(), owner: cust?.name, kind: k === "pk" ? "pickup" : "delivery" }, ...extra.filter((o) => !sameAddr(o, a))]); setNew(false); setPend({ ...pend, [k]: false }); setAdrOpen({ pk: false, dl: false });
     };
     // Quick fill for the new-address form: the customer's own name and mobile with one toggle, and a pasted address split into the boxes.
@@ -276,6 +284,11 @@ export default function QuickBook() {
           {got && !active && <button type="button" onClick={() => { setNew(true); setAdrOpen({ pk: false, dl: false }); }}>Edit</button>}</div>
         {got && !active && <p className="sel"><b>{sel?.label ?? a.name}{fromInvoice && <em className="match">From invoice</em>}</b><small>{a.name} · {a.phone} · {[a.address, a.address2].filter(Boolean).join(", ")}, {a.city} {a.pin}</small></p>}
         {!got && !active && <p className="wait">Next step, after the pickup address</p>}
+        {active && pend[k] && !isNew && <div className="nb-prop">
+          <small>Read from the invoice · not in saved addresses. {k === "pk" ? "Confirm the pickup address with the customer before using it." : "Check the delivery address with the customer, then confirm."}</small>
+          <p><b>{invCo[k] || a.name || "Name not found"}</b><span>{[a.name, a.phone || "mobile not found", [a.address, a.address2].filter(Boolean).join(", "), [a.city, a.pin].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}</span></p>
+          <div><button type="button" className="nb-orange" onClick={save}>Confirm and use</button><button type="button" onClick={() => setNew(true)}>Edit</button><button type="button" onClick={() => { setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>Choose a saved address</button></div>
+        </div>}
         {picker && <div className="nb-pickr">
           <div className="find"><div className="nb-search sm"><Search size={15} /><input value={adrQ[k]} onChange={(e) => setAdrQ({ ...adrQ, [k]: e.target.value })} placeholder="Search name, mobile, area or pincode" aria-label={`Search saved addresses for ${title.toLowerCase()}`} /></div>
             <button type="button" className="new" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><Plus size={15} />New address</button></div>
@@ -303,6 +316,13 @@ export default function QuickBook() {
     );
   };
   const tid = chosen ? transporterId(chosen.name) : "";
+  // What the invoice reader found, for the agent to check. An empty value is shown as "not found".
+  const partyLine = (x: InvParty) => [x.company, x.person && x.person !== x.company ? x.person : "", x.mobile, [x.address, x.address2].filter(Boolean).join(", "), x.pin, x.gstin && "GSTIN " + x.gstin].filter(Boolean).join(" · ");
+  const invFacts: [string, string][] = inv ? [["Invoice no.", inv.no], ["Invoice value", inv.value ? rupee(+inv.value) : ""], ["Consignor (pickup)", partyLine(inv.consignor)], ["Consignee (delivery)", partyLine(inv.consignee)],
+    ["Products", inv.items.length ? `${inv.items.length} lines · ${inv.items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs` : ""], ["Weight", inv.kg ? inv.kg + " kg" : ""], ["Boxes", inv.boxes ? String(inv.boxes) : ""], ["E-way bill", inv.eway]] : [];
+  // Booking steps: pickup → delivery → invoice. One address step is open at a time; the invoice opens once both addresses are settled, or when the agent opens it.
+  const pkGot = !!pk.address.trim() && !pkNew && !pend.pk, dlGot = !!dl.address.trim() && !dlNew && !pend.dl, pkBusy = pkNew || adrOpen.pk || !pkGot, dlBusy = dlNew || adrOpen.dl || !dlGot;
+  const invNow = invShow === "open" || (invShow === "auto" && !pkBusy && !dlBusy), invGot = items.some((x) => x.name.trim());
   // Label, LR copy and manifest: view / print in a new tab, or share the picture on WhatsApp.
   const franchise = `${partner.name}, JDAC Franchise ${partner.city}`;
   const pastDoc = (o: Past): DocBooking => ({ awb: o.awb, no: o.no, date: o.date, carrier: o.carrier, mode: o.mode, cust: o.cust, from: o.from, to: o.to, kg: o.kg, boxes: o.boxes, invNo: o.invNo, value: o.value, eway: "", goods: "As per invoice", total: o.amount, pay: o.pay, cod: 0, franchise });
@@ -330,8 +350,8 @@ export default function QuickBook() {
       <div className="nb-cols">
         <div className="nb-calc">
           <div className="nb-top"><div><b>New booking · Franchise</b><small>100+ transporters · GST included</small></div>
-            <input ref={file} type="file" accept="application/pdf,image/*" hidden onChange={readInvoice} />
-            <button type="button" className={fromInvoice ? "nb-upload ok" : "nb-upload"} onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={16} /> : <FileUp size={16} />}{fromInvoice ? "Invoice read" : "Upload invoice"}</button></div>
+            <input ref={file} type="file" accept="application/pdf,image/*" hidden onChange={(e) => readInvoice(e.target.files?.[0])} />
+            <button type="button" className={fromInvoice ? "nb-upload ok" : "nb-upload"} disabled={invScan >= 0} onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={16} /> : <FileUp size={16} />}{invScan >= 0 ? `Reading… ${invScan}%` : fromInvoice ? "Invoice read" : "Upload invoice"}</button></div>
 
           <div className="nb-body">
             <div className="nb-cust">
@@ -361,7 +381,10 @@ export default function QuickBook() {
               </div>}
             </div>
 
-            {fromInvoice && invOpen && <p className="nb-invline" role="status"><CircleCheck size={15} /><span>Invoice read · <b>{pk.pin}</b> → <b>{dl.pin}</b>{(miss.kg || miss.boxes) && <em> · {[miss.kg && "weight", miss.boxes && "boxes"].filter(Boolean).join(" and ")} not on invoice, please check</em>}</span><button type="button" aria-label="Hide" onClick={() => setInvOpen(false)}><X size={14} /></button></p>}
+            {fromInvoice && invOpen && inv && <div className="nb-invbox" role="status">
+              <button type="button" className="nb-invline" aria-expanded={invMore} onClick={() => setInvMore(!invMore)}><CircleCheck size={15} /><span>Invoice read · {invFacts.filter((x) => x[1]).length} of {invFacts.length} details found</span><ChevronDown size={15} className={invMore ? "up" : ""} /></button>
+              {invMore && <dl>{invFacts.map(([label, val]) => <div key={label} className={val ? "" : "no"}><dt>{label}</dt><dd>{val || "Not found on the invoice"}</dd></div>)}</dl>}
+            </div>}
 
             <div className="nb-route">
               <button type="button" className={!from ? "start" : ""} onClick={() => { setQ(""); setSheet("from"); }}><i className="dot" /><span><small>Pickup</small><b className={from ? "" : "ph"}>{from ? from.city : "City, area or pincode"}</b></span>{from ? <em>{from.pin}</em> : <em className="hot">Start here</em>}</button>
@@ -488,14 +511,16 @@ export default function QuickBook() {
         </aside>
       {chosen && !done && !stage && <div className="nb-bookstep" ref={bookRef}>
           <div className="nb-bhead"><b>Book · {chosen.name}</b><small>{cust ? `For ${cust.name}` : "Choose the customer at the top"}</small>
-            {fromInvoice && <span className="nb-tag">From invoice {f.invNo}</span>}</div>
-          {fromInvoice && <div className="nb-invsum"><span><small>Consignor</small><b>{sampleInvoice.consignor.company}</b><i>GSTIN {sampleInvoice.consignor.gstin} · {sampleInvoice.consignor.email}</i></span><span><small>Consignee</small><b>{sampleInvoice.consignee.company}</b><i>GSTIN {sampleInvoice.consignee.gstin} · {sampleInvoice.consignee.email}</i></span><span><small>Invoice</small><b>{f.invNo} · {rupee(+f.value || 0)}</b><i>{items.filter((x) => x.name.trim()).length} products · {items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs</i></span></div>}
+            {fromInvoice && <span className="nb-tag">From invoice{f.invNo ? " " + f.invNo : ""}</span>}</div>
+          <ol className="nb-steps">{([["Pickup", pkGot, !pkGot || pkBusy, () => setAdrOpen({ pk: true, dl: false })], ["Delivery", dlGot, pkGot && !pkBusy && dlBusy, () => setAdrOpen({ pk: false, dl: true })], ["Invoice", invGot, invNow, () => setInvShow("open")]] as [string, boolean, boolean, () => void][]).map(([label, ok, now, go], i) => <li key={label} className={(ok ? "ok" : "") + (now ? " now" : "")}><button type="button" onClick={go}><i>{ok ? <Check size={12} strokeWidth={3.5} /> : i + 1}</i>{label}</button></li>)}</ol>
         <div className="nb-bk2">
             <div className="nb-adrs">
               {addr(1, "Pickup", pk, setPk, from, pkNew, setPkNew, morePk, setMorePk, "pk")}
               {addr(2, "Delivery", dl, setDl, to, dlNew, setDlNew, moreDl, setMoreDl, "dl")}
             </div>
-            <div className="nb-adr inv"><div className="hd"><i>3</i><b>Invoice details</b></div><div className="nb-grid">
+            <div className={"nb-adr inv" + (invGot ? " ok" : "") + (invNow ? " open" : "")}><div className="hd"><i>{invGot ? <Check size={12} strokeWidth={3.5} /> : 3}</i><b>Invoice details</b><span className="grow" /><button type="button" aria-expanded={invNow} onClick={() => setInvShow(invNow ? "closed" : "open")}>{invNow ? "Close" : "Open"}</button></div>
+              {!invNow && <p className="sel"><b>{f.invNo || "No invoice or order no. yet"}</b><small>{value ? rupee(value) : "Value not entered"} · {items.filter((x) => x.name.trim()).length} product{items.filter((x) => x.name.trim()).length === 1 ? "" : "s"} · e-way bill {ewayLater ? "at pickup" : f.eway || "not entered"}</small></p>}
+              {invNow && <div className="nb-grid">
               <label>Invoice or order no.<span className="nb-auto"><input value={f.invNo} onChange={set("invNo")} placeholder="Either number" /><button type="button" onClick={() => auto("ord")}><Sparkles size={13} />Auto</button></span></label>
               <label>Invoice value (₹){priced && <i>Auto · qty × rate</i>}<input value={f.value} onChange={set("value")} readOnly={priced} className={priced ? "auto" : ""} inputMode="numeric" placeholder="0" /></label>
               <div className="wide nb-eway"><span>E-way bill<Seg v={ewayLater ? "At pickup" : "Now"} opts={["Now", "At pickup"]} on={(o) => setEwayLater(o === "At pickup")} /></span>
@@ -516,7 +541,7 @@ export default function QuickBook() {
                 </div>)}</div>
                 <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "", rate: "" }])}>+ Add product</button>
               </div>
-            </div></div>
+            </div>}</div>
           </div>
           <div className="nb-pay">
             <div className="grow"><b>{chosen.name} · {route}</b><small>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {chosen.door[0] ? "Door pickup" : "Self drop"} › {chosen.door[1] ? "Door delivery" : "Self collect"} · {pay === "prepaid" ? "customer pays now" : pay === "topay" ? "receiver pays at delivery" : "customer pays after pickup"}</small>
