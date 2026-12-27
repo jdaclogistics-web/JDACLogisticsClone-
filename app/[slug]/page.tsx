@@ -9,14 +9,20 @@ import Staff, { Roles } from "@/components/Team";
 import Pickups from "@/components/Pickups";
 import Warehouses from "@/components/Warehouses";
 import QuickBook from "@/components/QuickBook";
-import { BankDetails, BulkRequests, Charges, Contacts, Ndr, Withdrawals } from "@/components/Screens";
+import { NdrDesk, WeightDesk } from "@/components/Issues";
+import { BillCharges, BillInvoices, BillPassbook, BillRecharges } from "@/components/Billing";
+import { BankSettings, Earnings, Onboard } from "@/components/FranchiseDesk";
+import { KycAll, KycApproved, KycPending } from "@/components/KycDesk";
+import { ChargeList, Tickets } from "@/components/Support";
 
 export const dynamicParams = false;
 export const generateStaticParams = () => slugs.map((slug) => ({ slug }));
 const custom: Record<string, () => React.ReactNode> = {
-  "all-orders": Orders, "customer-list": Customers, "order-report": Reports, "user-wise-report": Reports, "ndr-report": Reports, "cod-remittance": CodDesk, "cod-payout": CodDesk, staff: Staff, role: Roles, "create-order": QuickBook, "bulk-orders": BulkBook, "bulk-pickup": BulkBook, "bulk-pickup-requests": BulkRequests, "ndr-orders": Ndr,
-  "pickup-requests": Pickups, warehouse: Warehouses, "onboard-contacts": Contacts, withdrawals: Withdrawals, "onboarding-settings": BankDetails,
-  "freight-calculator": QuickBook, "other-charges-master": Charges,
+  "create-order": QuickBook, "freight-calculator": QuickBook, "all-orders": Orders, "bulk-orders": BulkBook, "bulk-pickup": BulkBook, "bulk-pickup-requests": BulkBook, "ndr-orders": NdrDesk, "weight-discrepancies": WeightDesk,
+  "pickup-requests": Pickups, "onboard-contacts": Onboard, withdrawals: Earnings, "onboarding-settings": BankSettings,
+  "billing-invoice-report": BillInvoices, "shipping-charge-report": BillCharges, passbook: BillPassbook, "recharge-history": BillRecharges,
+  "cod-remittance": CodDesk, "cod-payout": CodDesk, "customer-list": Customers, warehouse: Warehouses, "pending-customer": KycPending, "approved-customer": KycApproved, "kyc-request": KycAll,
+  staff: Staff, role: Roles, "order-report": Reports, "user-wise-report": Reports, "ndr-report": Reports, "support-tickets": Tickets, "other-charges-master": ChargeList,
 };
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params, C = custom[slug];

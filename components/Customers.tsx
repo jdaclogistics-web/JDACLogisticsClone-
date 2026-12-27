@@ -5,17 +5,17 @@ import { ChevronDown, CircleCheck, Clock, MapPin, Plus, Search, Send, ShieldAler
 import { money, sellers } from "@/lib/data";
 import { bookOf, pastOf, type Past } from "@/lib/samples";
 import { FRANCHISE_MARGIN } from "./QuickBook";
+import { KYC_DOCS, kycOf } from "@/lib/desk";
 
 // The franchise's own customers: who they are, what they booked WITH THIS FRANCHISE, what it earned, their addresses, wallet and KYC.
 // Bookings a customer made directly with JDAC or through another franchise are not shown here. Sample data: connect to the customer API.
-const KYC = ["Verified", "Verified", "Pending", "Verified", "Pending", "Verified", "Not started", "Verified", "Verified", "Pending", "Verified"];
-const kycNeeds: Record<string, string[]> = { Verified: [], Pending: ["Address proof"], "Not started": ["PAN or GSTIN", "ID proof of the owner", "Address proof"] };
+const kycNeeds = (i: number) => KYC_DOCS.filter((d, j) => !kycOf(i).have[j] && !/optional/.test(d));
 const rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 const rows = sellers.map((c, i) => {
   const past = pastOf(c.company), revenue = past.reduce((n, o) => n + o.amount, 0), routes: Record<string, number> = {}, carriers: Record<string, number> = {};
   past.forEach((o) => { const r = `${o.from.city} → ${o.to.city}`; routes[r] = (routes[r] || 0) + 1; carriers[o.carrier] = (carriers[o.carrier] || 0) + 1; });
   const top = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1])[0];
-  return { ...c, kyc: KYC[i] ?? "Pending", past, revenue, earned: revenue * FRANCHISE_MARGIN, last: past[0], route: top(routes), carrier: top(carriers), delivered: past.filter((o) => o.status === "Delivered").length, month: past.filter((o) => o.ts > Date.UTC(2026, 10, 27)).length };
+  return { ...c, kyc: kycOf(i).state, needs: kycNeeds(i), past, revenue, earned: revenue * FRANCHISE_MARGIN, last: past[0], route: top(routes), carrier: top(carriers), delivered: past.filter((o) => o.status === "Delivered").length, month: past.filter((o) => o.ts > Date.UTC(2026, 10, 27)).length };
 });
 const best = [...rows].sort((a, b) => b.revenue - a.revenue).filter((r) => r.revenue > 0).slice(0, 3).map((r) => r.id);
 const filters = ["All", "Best customers", "KYC pending", "No bookings yet"] as const, sorts = ["Revenue", "Bookings", "Last booking", "Name"] as const;
@@ -60,8 +60,8 @@ export default function Customers() {
               <ul>{book.filter((a) => a.kind === k).sort((a, b) => b.uses - a.uses).map((a) => <li key={a.label + a.address + a.pin}><MapPin size={14} /><span><b>{a.label}</b><small>{a.name} · {a.phone} · {a.address}, {a.city} {a.pin}</small></span>{a.uses > 0 && <em>Used {a.uses}×</em>}</li>)}{!book.some((a) => a.kind === k) && <li className="none">None saved yet.</li>}</ul></div>)}</div>}
             {tab === 3 && <div className={"cu-kyc " + r.kyc.toLowerCase().replace(" ", "")}>
               <div><b>{r.kyc === "Verified" ? <CircleCheck size={18} /> : <ShieldAlert size={18} />}KYC {r.kyc.toLowerCase()}</b><p>{r.kyc === "Verified" ? "All documents are verified. Nothing to do." : "This customer cannot be fully served until KYC is complete. Collect the documents below."}</p></div>
-              {kycNeeds[r.kyc].length > 0 && <ul>{kycNeeds[r.kyc].map((d) => <li key={d}>{d}<span>Needed</span></li>)}</ul>}
-              {r.kyc !== "Verified" && <p className="acts"><a className="wa" href={`https://wa.me/91${r.mobile}?text=${encodeURIComponent(`Namaste ${r.contact}, to keep your JDAC bookings running we need your KYC documents: ${kycNeeds[r.kyc].join(", ")}. Please share clear photos here. Thank you.`)}`} target="_blank" rel="noreferrer"><Send size={14} />Ask for documents on WhatsApp</a><Link href="/kyc-request">Open KYC request</Link></p>}
+              {r.needs.length > 0 && <ul>{r.needs.map((d) => <li key={d}>{d}<span>Needed</span></li>)}</ul>}
+              {r.kyc !== "Verified" && <p className="acts"><a className="wa" href={`https://wa.me/91${r.mobile}?text=${encodeURIComponent(`Namaste ${r.contact}, to keep your JDAC bookings running we need your KYC documents: ${r.needs.join(", ")}. Please share clear photos here. Thank you.`)}`} target="_blank" rel="noreferrer"><Send size={14} />Ask for documents on WhatsApp</a><Link href="/kyc-request">Open KYC request</Link></p>}
             </div>}
           </div>}
         </li>; })}
