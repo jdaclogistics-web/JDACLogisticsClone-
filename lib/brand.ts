@@ -1,3 +1,4 @@
 // Change the name, footer and the signed-in sample partner here.
-export const brand = { name: "JDAC", full: "JDAC Logistics", tagline: "Franchise panel", studio: "JDAC Studios" };
+// phone: JDAC's ONE company contact number, printed on every quotation and payment message. Fill it here; franchises cannot change it.
+export const brand = { name: "JDAC", full: "JDAC Logistics", tagline: "Franchise panel", studio: "JDAC Studios", phone: "" };
 export const partner = { name: "Mr. Darshan Soni", initials: "DS", role: "Franchise", city: "Pune", company: "Soni Co." };

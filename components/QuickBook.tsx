@@ -10,7 +10,7 @@ import { lookupPin } from "@/lib/pin";
 import { readCard } from "@/lib/card";
 import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
 import { DOCS, docImage, docPage, type DocBooking, type DocKind } from "@/lib/docs";
-import { partner } from "@/lib/brand";
+import { brand, partner } from "@/lib/brand";
 import { useStore } from "./Store";
 
 // Franchise booking, built on the same "Check freight" card as the Compare Transporters page:
@@ -258,9 +258,7 @@ export default function QuickBook() {
   // Quotation text for WhatsApp, email or copy: the chosen transporter, or the top 3 in the current order.
   const qIds = qsel ?? (chosen ? [chosen.id] : []), quoted = sorted.filter((r) => qIds.includes(r.id));
   const qToggle = (id: string) => setQsel(qIds.includes(id) ? qIds.filter((x) => x !== id) : [...qIds, id]);
-  const [myPhone, setMyPhone] = useState("");
-  useEffect(() => { try { setMyPhone(localStorage.getItem("jdac-contact") ?? ""); } catch {} }, []);
-  const savePhone = (v: string) => { const d = v.replace(/[^\d+ ]/g, "").slice(0, 16); setMyPhone(d); try { localStorage.setItem("jdac-contact", d); } catch {} };
+  const myPhone = brand.phone; // JDAC's single company number (lib/brand.ts), the same on every quotation
   const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   const quoteText = ["*JDAC Logistics* · The Logistics Aggregator", "*Freight quotation* · " + today, "",
     cust ? `*For:* ${cust.name}` : "", `*From:* ${from?.city}, ${from?.state} - ${from?.pin}`, `*To:* ${to?.city}, ${to?.state} - ${to?.pin}`, `*Shipment:* ${bill} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, value ? `*Invoice value:* ${rupee(value)}` : "", "",
@@ -540,7 +538,7 @@ export default function QuickBook() {
             <b>{quoted.length ? `${quoted.length} selected` : "Tick transporters below"}</b>
             {quoted.length > 0 ? <><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer">WhatsApp</a><button type="button" onClick={() => setMailBox({ subject: "JDAC freight quotation", body: plain(quoteText) })}>Email</button><button type="button" onClick={() => copy("q", quoteText)}>{copied === "q" ? `Copied ${quoted.length} ✓` : "Copy"}</button></> : <small>{cust ? `Quote goes to ${cust.name}` : "Choose a customer to send on WhatsApp directly"}</small>}
             <button type="button" className="x" aria-label="Close quotation" onClick={() => { setQuote(false); setQsel(null); }}><X size={15} /></button>
-            <label className={myPhone.trim() ? "nb-qphone" : "nb-qphone need"}>JDAC contact number on the quotation<input value={myPhone} onChange={(e) => savePhone(e.target.value)} inputMode="tel" placeholder="JDAC company number" /></label>
+
           </div>}
           {!(chosen && !done) && !quote && <div className="nb-modes"><button type="button" className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>All{ready && <i>{all.length}</i>}</button>
             {modes.filter((m) => carriers.some((c) => c.mode === m.id)).map((m) => { const n = all.filter((r) => r.mode === m.id).length; return <button type="button" key={m.id} className={filter === m.id ? "on" : ""} disabled={ready && !n} onClick={() => setFilter(m.id)}><m.icon size={14} style={{ color: filter === m.id ? "#fff" : m.color }} />{m.label}{ready && <i>{n}</i>}</button>; })}</div>}
