@@ -47,7 +47,7 @@ export default function QuickBook() {
   const fees = (svc.cod ? Math.max(40, Math.round(value * 0.02)) : 0) + (svc.appt ? 150 : 0) + (svc.carrier ? Math.max(25, Math.round(value * 0.005)) : 0) + (pay === "topay" ? TO_PAY_CHARGE : 0), own = (svc.pack ? PACK_PER_KG * bill : 0) + FLOOR_PER_KG * bill * floors;
   const all = modes.filter((m) => m.id !== "courier" || boxes === 1).map((m) => { const freight = Math.round(m.kg * bill * [0.7, 1, 1.35][zone] * (pay === "prepaid" ? 1 - PREPAID_DISCOUNT : 1)); return { ...m, total: freight + fees + own, earn: Math.round(freight * FRANCHISE_MARGIN) + own, eta: m.days[zone] }; });
   const sorted = [...all].sort((a, b) => (sort === "cheap" ? a.total - b.total : a.rank - b.rank)), cheapest = [...all].sort((a, b) => a.total - b.total)[0]?.id;
-  const shown = sorted.filter((r) => filter === "all" || r.id === filter), chosen = all.find((r) => r.id === pick), ready = !!from && !!to && bill > 0 && !miss.kg && !miss.boxes;
+  const shown = sorted.filter((r) => filter === "all" || r.id === filter), chosen = all.find((r) => r.id === pick), ready = !!from && !!to && bill > 0;
   const route = from && to ? `${from.city} → ${to.city}` : "", short = chosen ? chosen.total - s.op : 0;
   const matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : sellers.slice(0, 6);
   const places = q.trim() ? cities.filter((c) => c.city.toLowerCase().includes(q.trim().toLowerCase()) || c.pin.startsWith(q.trim())) : cities;
@@ -70,9 +70,9 @@ export default function QuickBook() {
     const a = sellers[1], b = sellers[7];
     setCust({ name: a.company, mobile: a.mobile }); const ca = cities.find((c) => c.city === a.city), cb = cities.find((c) => c.city === b.city); setFrom(ca ? { ...ca, pin: a.pin } : null); setTo(cb ? { ...cb, pin: b.pin } : null);
     setPk({ name: a.contact, phone: a.mobile, address: a.address, pin: a.pin, city: a.city }); setDl({ name: b.contact, phone: b.mobile, address: b.address, pin: b.pin, city: b.city });
-    setMiss({ kg: true, boxes: true }); setInvOpen(true); setEdit("kg"); setPick(""); setF({ ...blank, invNo: "INV-1042", value: "45000", product: "Mango pickle jars, 1 kg (packed)", hsn: "2001" });
+    setMiss({ kg: true, boxes: true }); setInvOpen(true); setEdit(""); setPick(""); setF({ ...blank, invNo: "INV-1042", value: "45000", product: "Mango pickle jars, 1 kg (packed)", hsn: "2001" });
     setFromInvoice(true); setDone(false); setAdding(false); setSheet(""); if (file.current) file.current.value = "";
-    s.say("Sample invoice read. Weight and boxes are not on it, please enter them.");
+    s.say("Sample invoice read. Pickup and delivery pincodes filled; check weight and boxes.");
   };
   const confirm = () => {
     const bad = (a: Addr) => !a.name.trim() || a.phone.replace(/\D/g, "").length < 10 || !a.address.trim();
@@ -142,18 +142,7 @@ export default function QuickBook() {
               </div>}
             </div>
 
-            {fromInvoice && invOpen && <div className="nb-inv" role="status">
-              <div><b>Read from invoice</b><button type="button" aria-label="Hide invoice summary" onClick={() => setInvOpen(false)}><X size={15} /></button></div>
-              <ul>
-                <li className="ok"><Check size={13} strokeWidth={3} /><span>Customer</span><b>{cust?.name}</b></li>
-                <li className="ok"><Check size={13} strokeWidth={3} /><span>Pickup</span><b>{pk.city} · {pk.pin}</b></li>
-                <li className="ok"><Check size={13} strokeWidth={3} /><span>Delivery</span><b>{dl.city} · {dl.pin}</b></li>
-                <li className="ok"><Check size={13} strokeWidth={3} /><span>Invoice</span><b>{f.invNo} · ₹{(+f.value || 0).toLocaleString("en-IN")}</b></li>
-                <li className="ok"><Check size={13} strokeWidth={3} /><span>Product</span><b>{f.product}</b></li>
-                <li className={miss.kg ? "no" : "ok"}>{miss.kg ? <X size={13} strokeWidth={3} /> : <Check size={13} strokeWidth={3} />}<span>Weight</span><b>{miss.kg ? "Not on invoice — enter below" : `${kg} kg (entered)`}</b></li>
-                <li className={miss.boxes ? "no" : "ok"}>{miss.boxes ? <X size={13} strokeWidth={3} /> : <Check size={13} strokeWidth={3} />}<span>Boxes</span><b>{miss.boxes ? "Not on invoice — enter below" : `${boxes} (entered)`}</b></li>
-              </ul>
-            </div>}
+            {fromInvoice && invOpen && <p className="nb-invline" role="status"><CircleCheck size={15} /><span>Invoice read · <b>{pk.pin}</b> → <b>{dl.pin}</b>{(miss.kg || miss.boxes) && <em> · {[miss.kg && "weight", miss.boxes && "boxes"].filter(Boolean).join(" and ")} not on invoice, please check</em>}</span><button type="button" aria-label="Hide" onClick={() => setInvOpen(false)}><X size={14} /></button></p>}
 
             <div className="nb-route">
               <button type="button" className={!from ? "start" : ""} onClick={() => { setQ(""); setSheet("from"); }}><i className="dot" /><span><small>Pickup</small><b className={from ? "" : "ph"}>{from ? from.city : "City, area or pincode"}</b></span>{from ? <em>{from.pin}</em> : <em className="hot">Start here</em>}</button>
@@ -161,20 +150,20 @@ export default function QuickBook() {
             </div>
 
             <div className="nb-two">
-              <button type="button" className={"nb-tile" + (edit === "kg" ? " on" : "") + (miss.kg ? " need" : "")} onClick={() => setEdit(edit === "kg" ? "" : "kg")}><small>Total weight</small><b>{miss.kg ? "—" : kg} <i>kg</i></b><span>{miss.kg ? "Not on invoice · enter" : "tap to change"}</span></button>
-              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => setEdit(edit === "boxes" ? "" : "boxes")}><small>Total boxes</small><b>{miss.boxes ? "—" : boxes} <i>{boxes === 1 && !miss.boxes ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · enter" : `≈ ${Math.round((kg / Math.max(boxes, 1)) * 10) / 10} kg each`}</span></button>
+              <button type="button" className={"nb-tile" + (edit === "kg" ? " on" : "") + (miss.kg ? " need" : "")} onClick={() => { setEdit(edit === "kg" ? "" : "kg"); setMiss({ ...miss, kg: false }); }}><small>Total weight</small><b>{kg} <i>kg</i></b><span>{miss.kg ? "Not on invoice · check" : "tap to change"}</span></button>
+              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => { setEdit(edit === "boxes" ? "" : "boxes"); setMiss({ ...miss, boxes: false }); }}><small>Total boxes</small><b>{boxes} <i>{boxes === 1 ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · check" : `≈ ${Math.round((kg / Math.max(boxes, 1)) * 10) / 10} kg each`}</span></button>
             </div>
             {edit === "kg" && <div className="nb-edit">
               <div><button type="button" aria-label="Less weight" onClick={() => setKg(Math.max(1, kg - 5))}><Minus size={16} /></button><label><input value={kg} onChange={(e) => setKg(Math.max(0, Math.min(20000, +e.target.value.replace(/\D/g, "") || 0)))} inputMode="numeric" aria-label="Total weight in kg" /><i>kg</i></label><button type="button" aria-label="More weight" onClick={() => setKg(kg + 5)}><Plus size={16} /></button></div>
               <input type="range" min={5} max={1000} step={5} value={Math.min(kg, 1000)} onChange={(e) => setKg(+e.target.value)} aria-label="Weight scale" />
               <div className="nb-ticks2" aria-hidden="true"><span>5</span><span>250</span><span>500</span><span>750</span><span>1000</span></div>
-              <p><span>← slide the scale →</span><button type="button" className="nb-navy sm" onClick={() => { setMiss({ ...miss, kg: false }); setEdit(miss.boxes ? "boxes" : ""); }}>Done <Check size={14} /></button></p>
+              <p><span>← slide the scale →</span><button type="button" className="nb-navy sm" onClick={() => setEdit("")}>Done <Check size={14} /></button></p>
             </div>}
             {edit === "boxes" && <div className="nb-edit">
               <div><button type="button" aria-label="Fewer boxes" onClick={() => row(0, { q: Math.max(1, rows[0].q - 1) })}><Minus size={16} /></button><label><input value={rows[0].q} onChange={(e) => row(0, { q: Math.max(1, Math.min(999, +e.target.value.replace(/\D/g, "") || 1)) })} inputMode="numeric" aria-label="Number of boxes" /><i>boxes</i></label><button type="button" aria-label="More boxes" onClick={() => row(0, { q: rows[0].q + 1 })}><Plus size={16} /></button></div>
               <input type="range" min={1} max={100} step={1} value={Math.min(rows[0].q, 100)} onChange={(e) => row(0, { q: +e.target.value })} aria-label="Boxes scale" />
               <div className="nb-ticks2" aria-hidden="true"><span>1</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-              <p><span>← slide the scale → · courier needs 1 box</span><button type="button" className="nb-navy sm" onClick={() => { setMiss({ ...miss, boxes: false }); setEdit(""); }}>Done <Check size={14} /></button></p>
+              <p><span>← slide the scale → · courier needs 1 box</span><button type="button" className="nb-navy sm" onClick={() => setEdit("")}>Done <Check size={14} /></button></p>
             </div>}
 
             <div className="nb-two">
@@ -230,7 +219,7 @@ export default function QuickBook() {
           <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from 100+ transporters"}</b><Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} /></div>
           <div className="nb-modes"><button type="button" className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>All{ready && <i>{all.length}</i>}</button>
             {modes.map((m) => <button type="button" key={m.id} className={filter === m.id ? "on" : ""} onClick={() => setFilter(m.id)}><m.icon size={14} style={{ color: filter === m.id ? "#fff" : m.color }} />{m.label}</button>)}</div>
-          {!ready && <div className="nb-empty"><b>{miss.kg || miss.boxes ? `Enter ${[miss.kg && "weight", miss.boxes && "boxes"].filter(Boolean).join(" and ")}` : from ? "Choose delivery city" : "Choose pickup city"}</b><p>{miss.kg || miss.boxes ? "The invoice does not mention it. Prices appear as soon as you enter it on the left." : "Prices from all 5 modes appear here instantly, with what you earn on each."}</p></div>}
+          {!ready && <div className="nb-empty"><b>{from ? "Choose delivery city" : "Choose pickup city"}</b><p>Prices from all 5 modes appear here instantly, with what you earn on each.</p></div>}
           {ready && boxes > 1 && bill <= 70 && <p className="nb-courier"><Package size={14} />Sending just 1 box? Courier prices show only for a single box.<button type="button" onClick={() => setRows([{ ...rows[0], q: 1 }])}>Make it 1 box</button></p>}
           {ready && <p className="nb-routeline">{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · <b>{pay === "prepaid" ? `Prepaid · ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? `To pay · +₹${TO_PAY_CHARGE}` : "Pay after pickup"}</b></p>}
           {ready && shown.map((r) => <div key={r.id} className={chosen?.id === r.id ? "nb-card on" : "nb-card"} style={{ borderLeftColor: r.color }}>

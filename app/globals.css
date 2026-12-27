@@ -404,3 +404,6 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-svc.col { flex-wrap: wrap; } .nb-svc.col .nb-seg { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); } .nb-routeline b { color: var(--jb); }
 
 .nb-floor { display: flex; align-items: center; flex: none; border: 1px solid var(--ln); border-radius: 9px; background: #eef1f8; height: 36px; padding: 0 2px; } .nb-floor button { width: 30px; height: 30px; border-radius: 7px; font: 700 16px var(--head); color: var(--jb); } .nb-floor button:hover { background: #fff; } .nb-floor b { min-width: 30px; text-align: center; font: 700 14px var(--head); color: var(--ink); }
+
+.nb-invline { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: #e7f6f0; color: #0b5e45; font: 600 12.5px var(--head); } .nb-invline svg { flex: none; } .nb-invline span { flex: 1; min-width: 0; } .nb-invline em { color: #a33a10; } .nb-invline button { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: #0b5e45; }
+.nb-tile.need b { color: var(--ink); }
