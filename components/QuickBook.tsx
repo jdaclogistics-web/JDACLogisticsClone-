@@ -73,6 +73,9 @@ export default function QuickBook() {
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   const boxes = rows.reduce((t, r) => t + r.q, 0);
+  // Carrier rate APIs accept centimetres only. Whatever unit the agent types in, send THIS list to the rate API: every side converted to cm.
+  const cm = (v: string) => Math.round((+v || 0) * TO_CM[unit] * 10) / 10;
+  const apiBoxes = rows.map((r) => ({ length_cm: cm(r.l), breadth_cm: cm(r.b), height_cm: cm(r.h), qty: r.q }));
   const vol = Math.round(rows.reduce((t, r) => t + ((+r.l || 0) * (+r.b || 0) * (+r.h || 0) * TO_CM[unit] ** 3 * r.q) / VOL_DIVISOR, 0) * 100) / 100, bill = Math.max(kg, vol);
   const zone = from && to ? (from.city === to.city ? 0 : from.state === to.state ? 1 : 2) : 2, value = +f.value || 0;
   const extras: [string, number][] = [];
@@ -251,9 +254,9 @@ export default function QuickBook() {
               <button type="button" className={sheet === "svc" ? "nb-link on" : "nb-link"} aria-expanded={sheet === "svc"} onClick={() => setSheet(sheet === "svc" ? "" : "svc")}><span className="ic"><SlidersHorizontal size={17} /></span><span><b>Services</b><small>{svcNote}</small></span><ChevronRight size={15} className="chev" /></button>
             </div>
             {(sheet === "dims" || sheet === "svc") && <div className="nb-inline">
-              <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b><button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
+              <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b>{sheet === "dims" && <Seg v={unit} opts={["CM", "IN", "FT"]} on={(u) => setUnit(u as Unit)} />}<button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
             {sheet === "dims" && <>
-                <div className="nb-dimtop"><Seg v={unit} opts={["CM", "IN", "FT"]} on={(u) => setUnit(u as Unit)} /></div>
+                
                 <div className="nb-dimhead"><small>Length × Breadth × Height</small><small>Qty</small></div>
                 {rows.map((r, i) => <div key={i} className="nb-dim">
                   <i>{i + 1}</i>
@@ -262,10 +265,11 @@ export default function QuickBook() {
                   <input value={r.h} onChange={(e) => row(i, { h: e.target.value })} inputMode="decimal" placeholder="H" aria-label={`Box ${i + 1} height`} />
                   <div className="qty"><button type="button" aria-label="Fewer" onClick={() => row(i, { q: Math.max(1, r.q - 1) })}>−</button><b>{r.q}</b><button type="button" aria-label="More" onClick={() => row(i, { q: r.q + 1 })}>+</button></div>
                   {rows.length > 1 && <button type="button" className="rm" aria-label={`Remove box size ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><X size={14} /></button>}
+                  {unit !== "CM" && (apiBoxes[i].length_cm > 0 || apiBoxes[i].breadth_cm > 0 || apiBoxes[i].height_cm > 0) && <small className="cm">= {apiBoxes[i].length_cm} × {apiBoxes[i].breadth_cm} × {apiBoxes[i].height_cm} cm · sent to transporters in cm</small>}
                 </div>)}
                 <button type="button" className="nb-addrow" onClick={() => setRows([...rows, { l: "", b: "", h: "", q: 1 }])}>+ Add another box size</button>
                 <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${vol} kg` : "—"}</b></div><div><small>You pay for</small><b>{bill} kg</b></div></div>
-                <p className="nb-hint center">Light but bulky boxes are priced by size. Leave blank if unsure.</p>
+                <p className="nb-hint center">{unit === "CM" ? "Light but bulky boxes are priced by size. Leave blank if unsure." : `Type in ${unit === "IN" ? "inches" : "feet"}. We convert to cm automatically for every transporter price.`}</p>
               </>}
               {sheet === "svc" && <>
                 <Toggle title="COD or Prepaid" note="Should we collect the goods payment from the buyer?" k="cod" opts={["Prepaid", "COD"]} />
