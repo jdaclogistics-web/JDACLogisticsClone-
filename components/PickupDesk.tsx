@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Banknote, CalendarClock, Check, ChevronDown, Download, FileText, IndianRupee, Mail, MessageCircle, Phone, Send, TriangleAlert, Truck } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { sellers } from "@/lib/data";
+import { codByCustomer } from "@/lib/cod";
 import { ageText, bucketOf, buckets, morningReport } from "@/lib/morningReport";
 import Modal from "./Modal";
 
@@ -23,8 +24,8 @@ const seed: Pick[] = [
 ];
 const BOOKED_YESTERDAY = 5, PICKED_YESTERDAY = 4;
 const pays = [{ s: 2, amt: 1540, age: 1 }, { s: 6, amt: 3260, age: 3 }];
-// COD collected from receivers that is still to be paid out to the customer.
-const cods = [{ s: 7, no: "#00612", amt: 4200, age: 2 }, { s: 1, no: "#00598", amt: 899, age: 4 }, { s: 9, no: "#00583", amt: 12500, age: 6 }];
+// COD that JDAC still has to pay to the customer (JDAC pays the customer directly, not the franchise).
+const cods = codByCustomer.filter((x) => x.due > 0).slice(0, 4);
 const rupee = (n: number) => "₹" + n.toLocaleString("en-IN");
 const wa = (mobile: string, text: string) => `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}`;
 const KEY = "jdac-morning-report";
@@ -92,8 +93,8 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
         <ul className="pd-list small">
           {tab === 0 && pays.map((x, i) => { const c = sellers[x.s]; return <li key={i}><div className="row"><span className="pwho"><b>{c.user} · {rupee(x.amt)}</b><small>Payment link sent {x.age === 0 ? "today" : x.age + (x.age === 1 ? " day" : " days") + " ago"} · not paid</small></span>
             <a className="done wag" target="_blank" rel="noreferrer" onClick={() => setSent((s) => [...s, i])} href={wa(c.mobile, `Namaste ${c.contact}, a gentle reminder for your JDAC booking payment of ${rupee(x.amt)}. You can pay on the link we shared earlier. Thank you.`)}><Send size={13} />{sent.includes(i) ? "Sent" : "Remind"}</a></div></li>; })}
-          {tab === 1 && cods.map((x) => { const c = sellers[x.s]; return <li key={x.no}><div className="row"><span className="pwho"><b>{c.user} · {rupee(x.amt)}</b><small>{x.no} · COD collected {x.age} days ago · not yet remitted</small></span><Link href="/withdrawals" className="done">Remit</Link></div></li>; })}
-          {tab === 1 && <li className="empty sum">{rupee(cods.reduce((n, x) => n + x.amt, 0))} COD to remit to {cods.length} customers</li>}
+          {tab === 1 && cods.map((x) => <li key={x.c.id}><div className="row"><span className="pwho"><b>{x.c.user} · {rupee(x.due)}</b><small>{x.rows.filter((r) => r.state !== "Paid").length} COD shipments · JDAC to pay the customer · oldest {x.oldest} days</small></span><Link href="/cod-remittance" className="done">Track</Link></div></li>)}
+          {tab === 1 && <li className="empty sum">{rupee(cods.reduce((n, x) => n + x.due, 0))} due to {cods.length} customers from JDAC</li>}
           {tab === 2 && (noEway.length ? noEway.map((p) => <li key={p.no}><div className="row"><span className="pwho"><b>{p.no} · {sellers[p.s].user}</b><small>{p.from} → {p.to} · pickup {p.day.toLowerCase()}</small></span>
             <input className="eway" inputMode="numeric" placeholder="E-way bill no." aria-label={"E-way bill for " + p.no} onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) patch(p.no, { eway: e.currentTarget.value.trim() }); }} onBlur={(e) => { if (e.target.value.trim()) patch(p.no, { eway: e.target.value.trim() }); }} /></div></li>) : <li className="empty">Every waiting pickup has its e-way bill.</li>)}
           {tab === 3 && <li><div className="row"><span className="pwho"><b>1 delivery could not be completed</b><small>Call the customer and choose re-attempt or return</small></span><Link href="/ndr-orders" className="done">Open NDR</Link></div></li>}
