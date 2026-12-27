@@ -350,3 +350,40 @@ td { padding: 19px 16px; border-bottom: 1px solid var(--line); font-size: 13px; 
 .dash { gap: 18px; } .kpi { padding: 12px 14px; } .kpi b { margin: 8px 0 2px; } .kpis { gap: 14px; } .promo { min-height: 84px; padding: 14px 20px 18px 24px; } .promo > svg { width: 44px; height: 44px; }
 main { padding-top: 18px; } .bar { height: 60px; }
 @media (min-width: 821px) { .welcome.slim { display: none; } }
+
+/* ---------- Booking step 1: aligned grid, box size and services panels ---------- */
+.qb-ship { display: grid; grid-template-columns: 26px minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr) 148px auto; gap: 12px; align-items: start; }
+.qb-ship > .qb-n { margin-top: 29px; } .qb-ship > .qb-cta { margin-top: 21px; flex: none; }
+.qb-ship label, .qb-field { display: grid; gap: 5px; font: 600 12px/16px var(--head); color: #4a556b; min-width: 0; } .qb-ship em, .qb-field em { min-height: 14px; font: 500 11px/14px var(--body); font-style: normal; color: #0b7a57; display: flex; align-items: center; gap: 3px; }
+.qb-unit { position: relative; display: block; } .qb-unit input { padding-right: 44px !important; } .qb-unit i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font: 600 12px var(--head); font-style: normal; color: #4a556b; }
+.qb-stepper { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; height: 42px; border: 1.5px solid #d5dbe8; border-radius: 10px; overflow: hidden; background: #fff; }
+.qb-stepper button { font: 700 20px var(--head); color: var(--jb); background: #f4f6fb; } .qb-stepper button:hover { background: #e3e9f7; }
+.qb .qb-stepper input { height: 39px; border: 0; border-radius: 0; text-align: center; padding: 0; box-shadow: none; }
+.qb-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-left: 38px; margin-top: -4px; }
+.qb-fold { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #d5dbe8; background: #fff; font: 700 13px var(--head); color: var(--navy); } .qb-fold small { font: 500 12px var(--body); } .qb-fold.on, .qb-fold:hover { border-color: var(--jb); } .qb-fold.on { background: #eef2fb; }
+.qb-more .qb-note { margin-left: auto; padding: 0; font-size: 13px; }
+.qb-panel { margin-left: 38px; padding: 14px; border-radius: 12px; background: #f4f6fb; display: grid; gap: 12px; }
+.qb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .qb-line small { width: 74px; flex: none; font: 600 12px var(--head); } .qb-line small:not(:first-child) { margin-left: 14px; } .qb-line .qb-chip { min-height: 36px; }
+.qb-lbh { display: grid; grid-template-columns: repeat(3, minmax(0, 150px)) minmax(0, 1fr); gap: 12px; align-items: end; padding-left: 82px; } .qb-lbh label { flex: none; } .qb-lbh p { font-size: 12px; color: #4a556b; align-self: center; padding-top: 16px; }
+.qb-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: #eef2fb; } .qb-seg button { min-height: 34px; padding: 0 16px; border-radius: 8px; font: 700 13px var(--head); color: #4a556b; } .qb-seg .on { background: var(--jb); color: #fff; }
+.qb-row.sortbar { padding-left: 38px; gap: 8px; } .qb-row > .qb-n { margin-left: 0; }
+@media (max-width: 1100px) { .qb-ship { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr); } .qb-ship > .qb-n { grid-row: span 2; } .qb-ship > .qb-cta { grid-column: 2 / -1; margin-top: 0; } }
+@media (max-width: 820px) { .qb-ship { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .qb-ship > .qb-n { display: none; } .qb-ship > label:nth-of-type(1), .qb-ship > label:nth-of-type(2), .qb-ship > .qb-cta { grid-column: 1 / -1; }
+  .qb-more, .qb-row.sortbar { padding-left: 0; } .qb-panel { margin-left: 0; } .qb-more .qb-note { margin-left: 0; } .qb-lbh { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: 0; } .qb-lbh p { grid-column: 1 / -1; padding-top: 0; } .qb-line small { width: auto; } .qb-line small:not(:first-child) { margin-left: 0; flex-basis: 100%; } .qb-fold { flex: 1 1 100%; } }
+
+/* ---------- Booking: inputs on the left, transporters on the right ---------- */
+.qb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); gap: 18px; align-items: start; } .qb-left { display: grid; gap: 14px; min-width: 0; }
+.qb-right { display: grid; gap: 10px; align-content: start; padding: 14px; border-radius: 14px; border: 1px solid #c9d3ea; background: #f8fafd; position: sticky; top: 74px; min-width: 0; }
+.qb-right .qb-row > .qb-n { margin-left: 0; } .qb-sum { font: 600 12px var(--head); color: #4a556b; } .qb-row.modes { gap: 6px; } .qb-row.modes .qb-chip { min-height: 32px; padding: 0 10px; font-size: 12px; }
+.qb-right .qb-rate { gap: 10px; padding: 8px 10px; background: #fff; flex-wrap: nowrap; } .qb-right .qb-rate.on { background: #eef2fb; } .qb-right .qb-rate .grow { flex: 1 1 0; } .qb-right .qb-rate b { font-size: 14px; } .qb-right .qb-rate i { display: inline-block; margin: 2px 0 0; }
+.qb-right .qb-price b { font-size: 16px; white-space: nowrap; } .qb-right .qb-price small { white-space: nowrap; font-size: 11px; } .qb-right .qb-book { min-width: 78px; padding: 0 10px; min-height: 38px; } .qb-right .qb-ico { width: 36px; height: 36px; }
+.qb-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 34px 16px; color: #4a556b; } .qb-empty svg { color: var(--jb); } .qb-empty b { font: 700 15px var(--head); color: var(--navy); } .qb-empty p { font-size: 13px; max-width: 280px; }
+.qb-ship { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr); } .qb-ship > .qb-n { grid-row: span 2; } .qb-ship > .qb-cta { grid-column: 2 / -1; margin-top: 0; }
+.qb-step.tint .qb-find { flex: 1 1 180px; }
+@media (max-width: 1100px) { .qb-cols { grid-template-columns: minmax(0, 1fr); } .qb-right { position: static; } }
+@media (max-width: 820px) { .qb-ship { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .qb-ship > .qb-cta { grid-column: 1 / -1; } }
+
+.qb-lbh { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: 0; } .qb-lbh p { grid-column: 1 / -1; padding-top: 0; } .qb-line small { width: auto; min-width: 52px; }
+.qb-right .qb-rate b { white-space: nowrap; } .qb-right .qb-rate small { white-space: nowrap; }
+@media (max-width: 820px) { .qb-right { padding: 10px; } .qb-right .qb-book { min-width: 62px; font-size: 12px; } .qb-right .qb-rate { gap: 8px; padding: 8px; } .qb-right .qb-ico { width: 32px; height: 32px; } .qb-right .qb-rate b { font-size: 13px; } .qb-right .qb-price b { font-size: 15px; } }
+@media (max-width: 820px) { .qb-right .qb-rate { flex-wrap: wrap; } .qb-right .qb-rate .grow { flex: 1 1 90px; } .qb-right .qb-price { text-align: right; } .qb-right .qb-book { flex: 1 1 100%; min-height: 40px; font-size: 13px; } }

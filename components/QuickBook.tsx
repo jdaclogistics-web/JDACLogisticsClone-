@@ -12,6 +12,9 @@ type Addr = { name: string; phone: string; address: string; pin: string; city: s
 type Cust = { name: string; mobile: string; tag: string };
 const noAddr: Addr = { name: "", phone: "", address: "", pin: "", city: "" };
 const blank = { from: "", to: "", boxes: "1", kg: "", value: "", l: "", w: "", h: "", invNo: "", product: "", hsn: "", eway: "", cod: "" };
+const TO_CM = { cm: 1, inch: 2.54, feet: 30.48 };
+// Sample box presets in cm (L × B × H). Replace with the sizes used on Compare Transporters.
+const PRESETS: [string, number, number, number][] = [["Small carton", 30, 20, 20], ["Big carton", 60, 45, 45], ["Pallet", 120, 100, 100], ["Machine crate", 150, 120, 120]];
 const FRANCHISE_MARGIN = 0.08, PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
 
 // Sample per-kg rates by mode. Order and icons follow the JDAC brand guide: Rail · Bus · Surface · Courier · Air.
@@ -35,16 +38,17 @@ const place = (q: string) => {
 export default function QuickBook() {
   const s = useStore(), file = useRef<HTMLInputElement>(null);
   const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [adding, setAdding] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", gst: "" });
-  const [f, setF] = useState(blank), [dims, setDims] = useState(false), [shown, setShown] = useState(false), [filter, setFilter] = useState("all"), [sort, setSort] = useState("cheap"), [pick, setPick] = useState("");
-  const [door, setDoor] = useState({ pickup: true, delivery: true }), [add, setAdd] = useState({ pack: false, floor: false, ins: false, cod: false });
+  const [f, setF] = useState(blank), [dims, setDims] = useState(false), [svc, setSvc] = useState(false), [unit, setUnit] = useState<"cm" | "inch" | "feet">("cm"), [shown, setShown] = useState(false), [filter, setFilter] = useState("all"), [sort, setSort] = useState("cheap"), [pick, setPick] = useState("");
+  const [door, setDoor] = useState({ pickup: true, delivery: true }), [add, setAdd] = useState({ pack: false, floor: false, ins: false, cod: false, appt: false });
   const [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [done, setDone] = useState(false);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
-  const A = place(f.from), B = place(f.to), boxes = +f.boxes || 0, vol = dims ? ((+f.l || 0) * (+f.w || 0) * (+f.h || 0) * boxes) / VOL_DIVISOR : 0, bill = Math.max(+f.kg || 0, Math.round(vol * 100) / 100);
+  const A = place(f.from), B = place(f.to), boxes = +f.boxes || 0, vol = dims ? ((+f.l || 0) * (+f.w || 0) * (+f.h || 0) * TO_CM[unit] ** 3 * boxes) / VOL_DIVISOR : 0, bill = Math.max(+f.kg || 0, Math.round(vol * 100) / 100);
   const zone = A && B ? (A.city === B.city ? 0 : A.state === B.state ? 1 : 2) : 2, extra = (add.pack ? PACK_PER_KG * bill : 0) + (add.floor ? FLOOR_PER_KG * bill : 0);
   const priced = modes.map((m) => { const freight = Math.round(m.kg * bill * [0.7, 1, 1.35][zone]); return { ...m, off: m.id === "courier" && boxes !== 1, total: freight + extra, earn: Math.round(freight * FRANCHISE_MARGIN) + extra, eta: m.days[zone] }; });
   const open = priced.filter((r) => !r.off), cheapest = [...open].sort((a, b) => a.total - b.total)[0]?.id, fastest = [...open].sort((a, b) => a.rank - b.rank)[0]?.id;
   const rates = [...priced].sort((a, b) => +a.off - +b.off || (sort === "cheap" ? a.total - b.total : a.rank - b.rank)).map((r) => ({ ...r, tag: r.id === cheapest ? "Cheapest" : r.id === fastest ? "Fastest" : "" }));
+  const extras = Object.values(add).filter(Boolean).length;
   const chosen = rates.find((r) => r.id === pick && !r.off), matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 4) : sellers.slice(0, 3);
   const route = A && B ? `${A.city} → ${B.city}` : "", short = chosen ? chosen.total - s.op : 0;
 
@@ -76,7 +80,7 @@ export default function QuickBook() {
     if (missing) return s.say(missing + " to book.");
     setDone(true); s.sample("Book shipment");
   };
-  const reset = () => { setCust(null); setFind(""); setF(blank); setDims(false); setShown(false); setFilter("all"); setSort("cheap"); setPick(""); setDoor({ pickup: true, delivery: true }); setAdd({ pack: false, floor: false, ins: false, cod: false }); setPk(noAddr); setDl(noAddr); setFromInvoice(false); setDone(false); };
+  const reset = () => { setCust(null); setFind(""); setF(blank); setDims(false); setShown(false); setFilter("all"); setSort("cheap"); setPick(""); setDoor({ pickup: true, delivery: true }); setAdd({ pack: false, floor: false, ins: false, cod: false, appt: false }); setSvc(false); setUnit("cm"); setPk(noAddr); setDl(noAddr); setFromInvoice(false); setDone(false); };
 
   const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) => <button type="button" className={on ? "qb-chip on" : "qb-chip"} aria-pressed={on} onClick={onClick}>{children}</button>;
   const addr = (title: string, a: Addr, setA: (x: Addr) => void, extra?: React.ReactNode) => (
@@ -95,51 +99,16 @@ export default function QuickBook() {
   return (
     <section className="qb" aria-label="New booking">
       <div className="qb-head">
-        <div><h1>New booking</h1><p>Enter the shipment, pick a transporter, book. Same 3 steps as Compare Transporters.</p></div>
+        <div><h1>New booking</h1><p>Choose the customer, check freight, pick a transporter on the right, book.</p></div>
         <input ref={file} type="file" accept="application/pdf,image/*" hidden onChange={readInvoice} />
         <button type="button" className={fromInvoice ? "qb-upload ok" : "qb-upload"} onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={20} /> : <FileUp size={20} />}<span><b>{fromInvoice ? "Invoice read" : "Upload invoice"}</b><small>{fromInvoice ? "Route, addresses and products filled" : "PDF or photo — fills everything"}</small></span></button>
       </div>
 
-      <form className="qb-step" onSubmit={(e) => { e.preventDefault(); check(); }}>
-        <span className="qb-n">1</span>
-        <label className="grow2">Pickup — city or pincode<input value={f.from} onChange={set("from")} placeholder="Pune or 411001" />{A && <em><MapPin size={11} />{A.city}, {A.state}</em>}</label>
-        <label className="grow2">Drop — city or pincode<input value={f.to} onChange={set("to")} placeholder="Ahmedabad or 380001" />{B && <em><MapPin size={11} />{B.city}, {B.state}</em>}</label>
-        <label>Total weight (kg)<input value={f.kg} onChange={set("kg")} inputMode="decimal" placeholder="0" /></label>
-        <label>No. of boxes<input value={f.boxes} onChange={set("boxes")} inputMode="numeric" /></label>
-        <button className="qb-cta">Compare transporters <ArrowRight size={17} /></button>
-        <div className="qb-dims">
-          <button type="button" className="qb-ghost" aria-pressed={dims} onClick={() => setDims(!dims)}>{dims ? "Hide box size" : "+ Add box size"}</button>
-          {dims && (["l", "w", "h"] as const).map((k) => <label key={k}>{{ l: "Length", w: "Breadth", h: "Height" }[k]} (cm)<input value={f[k]} onChange={set(k)} inputMode="decimal" placeholder="0" /></label>)}
-          <span className="qb-note">Chargeable weight: <b>{bill || 0} kg</b></span>
-        </div>
-      </form>
-
-      {shown && A && B && <div className="qb-block">
-        <div className="qb-row">
-          <span className="qb-n">2</span><b className="qb-t grow">Pick a transporter <small>· {route} · {bill} kg · GST included</small></b>
-          <Chip on={sort === "cheap"} onClick={() => setSort("cheap")}>Cheapest</Chip><Chip on={sort === "fast"} onClick={() => setSort("fast")}>Fastest</Chip><span className="qb-sep" />
-          {[["all", "All"], ...modes.map((m) => [m.id, m.label])].map(([id, l]) => <Chip key={id} on={filter === id} onClick={() => setFilter(id)}>{l}</Chip>)}
-        </div>
-        <div className="qb-opts">
-          <small>Pickup</small><Chip on={door.pickup} onClick={() => setDoor({ ...door, pickup: true })}>Door pickup</Chip><Chip on={!door.pickup} onClick={() => setDoor({ ...door, pickup: false })}>Drop at store</Chip>
-          <small>Delivery</small><Chip on={door.delivery} onClick={() => setDoor({ ...door, delivery: true })}>Door delivery</Chip><Chip on={!door.delivery} onClick={() => setDoor({ ...door, delivery: false })}>Self collect</Chip>
-          <small>Add-ons</small><Chip on={add.pack} onClick={() => setAdd({ ...add, pack: !add.pack })}>Packaging ₹{PACK_PER_KG}/kg</Chip><Chip on={add.floor} onClick={() => setAdd({ ...add, floor: !add.floor })}>Floor delivery ₹{FLOOR_PER_KG}/kg</Chip>
-          <Chip on={add.ins} onClick={() => setAdd({ ...add, ins: !add.ins })}>Insurance</Chip><Chip on={add.cod} onClick={() => setAdd({ ...add, cod: !add.cod })}>COD</Chip>
-        </div>
-        {rates.filter((r) => filter === "all" || r.id === filter).map((r) => <div key={r.id} className={chosen?.id === r.id ? "qb-rate on" : "qb-rate"}>
-          <span className="qb-ico" style={{ color: r.color }}><r.icon size={24} aria-label={r.label} /></span>
-          <div className="grow"><b>JDAC {r.name}{r.tag && <i>{r.tag}</i>}</b><small>{r.label} · {r.eta} · {r.off ? "single box only" : `sample rate ₹${r.kg}/kg`}</small></div>
-          <div className="qb-price"><b>{r.off ? "—" : money(r.total)}</b><small>{r.off ? "Use cargo modes" : `You earn ${money(r.earn)}`}</small></div>
-          <button type="button" className={chosen?.id === r.id ? "qb-book on" : "qb-book"} disabled={r.off} onClick={() => { setPick(r.id); setDone(false); }}>{r.off ? "1 box only" : chosen?.id === r.id ? "Selected" : "Book"}</button>
-        </div>)}
-      </div>}
-
-      {shown && chosen && !done && <div className="qb-block">
-        <div className="qb-row"><span className="qb-n">3</span><b className="qb-t grow">Book <small>· customer, addresses and invoice</small></b>
-          {fromInvoice ? <span className="qb-tag">Filled from invoice — please verify</span> : <button type="button" className="qb-ghost blue dashed" onClick={() => file.current?.click()}><FileUp size={16} />Upload invoice to auto-fill</button>}</div>
+      <div className="qb-cols">
+        <div className="qb-left">
       <div className="qb-step tint">
-        <b className="qb-t">Customer</b>
-        {cust ? <><span className="qb-cust"><Check size={16} strokeWidth={3} />{cust.name} · {cust.mobile} · {cust.tag}</span><button type="button" className="qb-ghost" onClick={() => setCust(null)}>Change</button></> : <>
+        <span className="qb-n">1</span><b className="qb-t">Customer</b>
+        {cust ? <><span className="qb-cust"><Check size={16} strokeWidth={3} />{cust.name} · {cust.mobile}</span><button type="button" className="qb-ghost" onClick={() => setCust(null)}>Change</button></> : <>
           <input className="qb-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Customer mobile number or name" aria-label="Find customer" />
           {matches.map((x) => <button type="button" key={x.id} className="qb-ghost" onClick={() => choose(x)}>{x.company}<small> · {x.city}</small></button>)}
           {!matches.length && <small className="qb-note">No saved customer found.</small>}
@@ -153,6 +122,55 @@ export default function QuickBook() {
         </>}
       </div>
 
+      <form className="qb-ship" onSubmit={(e) => { e.preventDefault(); check(); }}>
+        <span className="qb-n">2</span>
+        <label>Pickup — city or pincode<input value={f.from} onChange={set("from")} placeholder="Pune or 411001" /><em>{A && <><MapPin size={11} />{A.city}, {A.state}</>}</em></label>
+        <label>Drop — city or pincode<input value={f.to} onChange={set("to")} placeholder="Ahmedabad or 380001" /><em>{B && <><MapPin size={11} />{B.city}, {B.state}</>}</em></label>
+        <label>Total weight<span className="qb-unit"><input value={f.kg} onChange={set("kg")} inputMode="decimal" placeholder="0" /><i>kg</i></span><em>{dims && vol > 0 && <>Volumetric {Math.round(vol * 100) / 100} kg</>}</em></label>
+        <div className="qb-field"><span id="qb-boxes">No. of boxes</span><div className="qb-stepper" role="group" aria-labelledby="qb-boxes">
+          <button type="button" aria-label="Fewer boxes" onClick={() => setF({ ...f, boxes: String(Math.max(1, boxes - 1)) })}>−</button>
+          <input value={f.boxes} onChange={set("boxes")} inputMode="numeric" aria-labelledby="qb-boxes" />
+          <button type="button" aria-label="More boxes" onClick={() => setF({ ...f, boxes: String(boxes + 1) })}>+</button></div><em /></div>
+        <button className="qb-cta">Compare transporters <ArrowRight size={17} /></button>
+      </form>
+      <div className="qb-more">
+        <button type="button" className={dims ? "qb-fold on" : "qb-fold"} aria-expanded={dims} onClick={() => setDims(!dims)}><Package size={16} />Box size <small>{dims ? "optional" : "optional · add L × B × H"}</small></button>
+        <button type="button" className={svc ? "qb-fold on" : "qb-fold"} aria-expanded={svc} onClick={() => setSvc(!svc)}><Truck size={16} />Services <small>{door.pickup ? "Door pickup" : "Drop at store"} · {door.delivery ? "Door delivery" : "Self collect"}{extras ? ` · ${extras} extra${extras > 1 ? "s" : ""}` : ""}</small></button>
+        <span className="qb-note">Chargeable weight <b>{bill || 0} kg</b></span>
+      </div>
+      {dims && <div className="qb-panel">
+        <div className="qb-line"><small>Unit</small>{(["cm", "inch", "feet"] as const).map((u) => <Chip key={u} on={unit === u} onClick={() => setUnit(u)}>{u}</Chip>)}
+          <small>Quick size</small>{PRESETS.map(([n, l, w, h]) => <Chip key={n} on={unit === "cm" && +f.l === l && +f.w === w && +f.h === h} onClick={() => { setUnit("cm"); setF({ ...f, l: String(l), w: String(w), h: String(h) }); }}>{n}</Chip>)}</div>
+        <div className="qb-lbh">{(["l", "w", "h"] as const).map((k) => <label key={k}>{{ l: "Length", w: "Breadth", h: "Height" }[k]}<span className="qb-unit"><input value={f[k]} onChange={set(k)} inputMode="decimal" placeholder="0" /><i>{unit}</i></span></label>)}
+          <p>Per box. Volumetric = L × B × H ÷ {VOL_DIVISOR} × boxes. We charge the higher of actual and volumetric weight.</p></div>
+      </div>}
+      {svc && <div className="qb-panel">
+        <div className="qb-line"><small>Pickup</small><Chip on={door.pickup} onClick={() => setDoor({ ...door, pickup: true })}>Door pickup</Chip><Chip on={!door.pickup} onClick={() => setDoor({ ...door, pickup: false })}>Drop at store</Chip></div>
+        <div className="qb-line"><small>Delivery</small><Chip on={door.delivery} onClick={() => setDoor({ ...door, delivery: true })}>Door delivery</Chip><Chip on={!door.delivery} onClick={() => setDoor({ ...door, delivery: false })}>Self collect</Chip></div>
+        <div className="qb-line"><small>Extras</small><Chip on={add.cod} onClick={() => setAdd({ ...add, cod: !add.cod })}>COD</Chip><Chip on={add.appt} onClick={() => setAdd({ ...add, appt: !add.appt })}>Appointment delivery</Chip><Chip on={add.ins} onClick={() => setAdd({ ...add, ins: !add.ins })}>Insurance</Chip>
+          <Chip on={add.pack} onClick={() => setAdd({ ...add, pack: !add.pack })}>Packaging ₹{PACK_PER_KG}/kg</Chip><Chip on={add.floor} onClick={() => setAdd({ ...add, floor: !add.floor })}>Floor delivery ₹{FLOOR_PER_KG}/kg</Chip></div>
+      </div>}
+
+        </div>
+        <aside className="qb-right" aria-label="Transporters">
+          <div className="qb-row"><span className="qb-n">3</span><b className="qb-t grow">Pick a transporter</b>
+            <div className="qb-seg" role="group" aria-label="Sort"><button type="button" className={sort === "cheap" ? "on" : ""} aria-pressed={sort === "cheap"} onClick={() => setSort("cheap")}>Cheapest</button><button type="button" className={sort === "fast" ? "on" : ""} aria-pressed={sort === "fast"} onClick={() => setSort("fast")}>Fastest</button></div></div>
+          {shown && A && B ? <>
+            <p className="qb-sum">{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · GST included</p>
+            <div className="qb-row modes">{[["all", "All"], ...modes.map((m) => [m.id, m.label])].map(([id, l]) => <Chip key={id} on={filter === id} onClick={() => setFilter(id)}>{l}</Chip>)}</div>
+        {rates.filter((r) => filter === "all" || r.id === filter).map((r) => <div key={r.id} className={chosen?.id === r.id ? "qb-rate on" : "qb-rate"}>
+              <span className="qb-ico" style={{ color: r.color }}><r.icon size={24} aria-label={r.label} /></span>
+              <div className="grow"><b>{r.name}{r.tag && <i>{r.tag}</i>}</b><small>{r.off ? "Single box only" : `${r.label} · ${r.eta}`}</small></div>
+              <div className="qb-price"><b>{r.off ? "—" : money(r.total)}</b><small>{r.off ? "Use cargo modes" : `You earn ${money(r.earn)}`}</small></div>
+              <button type="button" className={chosen?.id === r.id ? "qb-book on" : "qb-book"} disabled={r.off} onClick={() => { setPick(r.id); setDone(false); }}>{r.off ? "1 box only" : chosen?.id === r.id ? "Selected" : "Book"}</button>
+            </div>)}
+          </> : <div className="qb-empty"><Truck size={30} /><b>Prices appear here</b><p>Enter pickup, drop and weight, then press Compare transporters. All 5 modes show on one screen with what you earn.</p></div>}
+        </aside>
+      </div>
+
+      {shown && chosen && !done && <div className="qb-block">
+        <div className="qb-row"><span className="qb-n">4</span><b className="qb-t grow">Book <small>· addresses and invoice{cust ? ` for ${cust.name}` : ""}</small></b>
+          {fromInvoice ? <span className="qb-tag">Filled from invoice — please verify</span> : <button type="button" className="qb-ghost blue dashed" onClick={() => file.current?.click()}><FileUp size={16} />Upload invoice to auto-fill</button>}</div>
         <div className="qb-three">
           {addr("Pickup address", pk, setPk)}
           {addr("Delivery address", dl, setDl)}
