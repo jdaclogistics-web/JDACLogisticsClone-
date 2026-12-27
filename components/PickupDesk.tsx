@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarClock, Check, ChevronDown, ChevronRight, Download, FileText, IndianRupee, Mail, MessageCircle, Send, TriangleAlert, Truck } from "lucide-react";
+import { IdCard, Banknote, CalendarClock, Check, ChevronDown, ChevronRight, Download, FileText, IndianRupee, Mail, MessageCircle, Send, TriangleAlert, Truck } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { sellers } from "@/lib/data";
 import { codByCustomer } from "@/lib/cod";
@@ -9,7 +9,7 @@ import { ageText, bucketOf, buckets, morningReport } from "@/lib/morningReport";
 import { awbOf, pendingSeed, pickupTotals, type Pending } from "@/lib/pickups";
 import { fullName } from "@/lib/transporters";
 import { allPast } from "@/lib/samples";
-import { dueByCustomer, dueMessage, ndrSeed, rupee as inr, weightSeed } from "@/lib/desk";
+import { dueByCustomer, dueMessage, ndrSeed, rupee as inr, weightSeed, kycRows } from "@/lib/desk";
 import Modal from "./Modal";
 import { useBase } from "@/lib/useBase";
 
@@ -38,7 +38,8 @@ export default function PickupDesk({ aside, below, cust = "" }: { aside?: ReactN
   const noEway = waiting.filter((p) => !p.eway);
   const ndrOpen = ndrSeed.filter((r) => mine(r.o.cust)).filter((r) => r.state === "Need action" || r.state === "Return advised"), wtOpen = weightSeed.filter((r) => mine(r.o.cust)).filter((r) => r.state === "New" || r.state === "Customer informed");
   const dueTotal = dues.reduce((n, x) => n + x.due, 0);
-  const tabs = [["NDR", ndrOpen.length, Truck], ["Weight", wtOpen.length, TriangleAlert], ["COD", cods.length, Banknote], ["E-way bills", noEway.length, FileText]] as const;
+  const kycPending = kycRows.filter((r) => r.state !== "Verified" && mine(r.c.company));
+  const tabs = [["NDR", ndrOpen.length, Truck], ["Weight", wtOpen.length, TriangleAlert], ["COD", cods.length, Banknote], ["E-way bills", noEway.length, FileText], ["KYC", kycPending.length, IdCard]] as const;
 
   const report = useMemo(() => {
     if (!mail) return null;
@@ -104,6 +105,7 @@ export default function PickupDesk({ aside, below, cust = "" }: { aside?: ReactN
           {tab === 2 && <li className="empty sum">{rupee(cods.reduce((n, x) => n + x.due, 0))} due to {cods.length} customers from JDAC</li>}
           {tab === 3 && (noEway.length ? noEway.map((p) => <li key={p.no}><div className="row"><span className="pwho"><b>{p.no} · {sellers[p.s].user}</b><small>{p.from} → {p.to} · pickup {p.day.toLowerCase()}</small></span>
             <input className="eway" inputMode="numeric" placeholder="E-way bill no." aria-label={"E-way bill for " + p.no} onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) patch(p.no, { eway: e.currentTarget.value.trim() }); }} onBlur={(e) => { if (e.target.value.trim()) patch(p.no, { eway: e.target.value.trim() }); }} /></div></li>) : <li className="empty">Every waiting pickup has its e-way bill.</li>)}
+          {tab === 4 && (kycPending.length ? kycPending.slice(0, 5).map((r) => <li key={r.c.id}><div className="row"><span className="pwho"><b>{r.c.company}</b><small>{r.c.contact} · {r.c.mobile} · {r.have.filter(Boolean).length} of {r.have.length} documents · {r.state === "Pending" ? "under check" : "not started"}</small></span><Link href="/kyc-request" className="done">Complete KYC</Link></div></li>) : <li className="empty">Every customer has KYC done.</li>)}
         </ul>
       </section>
       {aside}

@@ -13,3 +13,9 @@ export const codByCustomer = sellers.map((c) => {
   const rows = codRows.filter((r) => r.o.cust === c.company).sort((a, b) => b.delivered - a.delivered), sum = (st: (r: CodRow) => boolean) => rows.filter(st).reduce((n, r) => n + r.amt, 0);
   return { c, rows, collected: sum(() => true), paid: sum((r) => r.state === "Paid"), due: sum((r) => r.state !== "Paid"), overdue: sum((r) => r.state === "Overdue"), oldest: Math.max(0, ...rows.filter((r) => r.state !== "Paid").map((r) => r.age)) };
 }).filter((x) => x.rows.length).sort((a, b) => b.due - a.due);
+
+// Remittance batches: one payout from JDAC to one customer's bank. Paid batches carry the bank reference; a pending batch shows when it is expected.
+export const codBatches = (() => { const m = new Map<string, CodRow[]>(); codRows.forEach((r) => { const k = r.o.cust + "|" + (r.paidOn || "pending"); m.set(k, [...(m.get(k) ?? []), r]); });
+  return [...m.entries()].map(([k, rows], i) => { const paid = !!rows[0].paidOn, amt = rows.reduce((n, r) => n + r.amt, 0), first = Math.min(...rows.map((r) => r.delivered)), at = paid ? first + 6 * DAY : first + 7 * DAY;
+    return { ref: String(350000 + ((first / DAY) % 9000 | 0) * 3 + i), cust: k.split("|")[0], rows, amt, charge: 0, net: amt, at, date: dayText(at), paid, late: !paid && at < TODAY, utr: paid ? rows[0].utr : "" }; }).sort((a, b) => b.at - a.at); })();
+export const nextCod = codBatches.filter((b) => !b.paid && !b.late).sort((a, b) => a.at - b.at)[0];

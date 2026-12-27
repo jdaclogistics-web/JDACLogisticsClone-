@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Bus, Plane, TrainFront, Check, ChevronRight, ClipboardList, Copy, MapPin, Send, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck, Users } from "lucide-react";
+import { ChevronDown, ArrowRight, Bus, Plane, TrainFront, Check, ChevronRight, ClipboardList, Copy, MapPin, Send, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck, Users } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { allPast } from "@/lib/samples";
 import { ndrSeed } from "@/lib/desk";
@@ -83,7 +83,7 @@ function LatestOrders({ cust }: { cust: string }) {
   const list = allPast.filter((o) => !cust || o.cust === cust).slice(0, 8);
   return (
     <section className="db-card">
-      <header><div><h2>Latest orders</h2><p>{cust ? "Newest bookings of " + cust : "Newest bookings across all customers"}</p></div><Link href={"/all-orders" + (cust ? "?q=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
+      <header><div><h2>Latest orders</h2><p>{cust ? "Newest bookings of " + cust : "Newest bookings across all customers"}</p></div><Link href={"/all-orders" + (cust ? "?cust=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
       <ul className="db-orders">{list.map((o) => { const m = modes.find((x) => x.label === o.mode) ?? modes[0]; return <li key={o.awb} style={{ borderLeftColor: m.color }}>
         <span className="ic" style={{ color: m.color }}><m.icon size={16} aria-hidden="true" /></span>
         <span className="grow"><b>{o.no} · {o.cust}</b><small>{o.from.city} → {o.to.city} · {o.kg} kg · {o.boxes} {o.boxes === 1 ? "box" : "boxes"} · {o.carrier}</small></span>
@@ -95,7 +95,7 @@ function LatestOrders({ cust }: { cust: string }) {
 }
 
 export default function Dashboard() {
-  const [p, setP] = useState(0), [cust, setCust] = useState(""), [d1, setD1] = useState(iso(NOW - 29 * DAY)), [d2, setD2] = useState(iso(NOW));
+  const [p, setP] = useState(0), [cust, setCust] = useState(""), [pick, setPick] = useState(false), [cq, setCq] = useState(""), [d1, setD1] = useState(iso(NOW - 29 * DAY)), [d2, setD2] = useState(iso(NOW));
   const c1 = Date.parse(d1) || NOW, c2 = Math.max(c1, Date.parse(d2) || NOW);
   const [from, to] = p === 0 ? [NOW, NOW + DAY] : p === 1 ? [NOW - DAY, NOW] : p === 2 ? [NOW - 6 * DAY, NOW + DAY] : p === 3 ? [Date.UTC(2026, 11, 1), NOW + DAY] : [c1, c2 + DAY];
   const [pf, pt] = p === 3 ? [Date.UTC(2026, 10, 1), Date.UTC(2026, 11, 1)] : [from - (to - from), from];
@@ -103,9 +103,9 @@ export default function Dashboard() {
   const inRange = (a: number, b: number, who = cust) => rowsAll.filter((r) => r.o.ts >= a && r.o.ts < b && (!who || r.o.cust === who));
   const sum = (rows: typeof rowsAll) => ({ booked: rows.length, picked: rows.filter((r) => r.o.status !== "Booked").length, transit: rows.filter((r) => r.o.status === "In transit").length, delivered: rows.filter((r) => r.o.status === "Delivered").length, ndr: rows.filter((r) => ndrAwb.has(r.o.awb)).length, rev: rows.reduce((n, r) => n + r.o.amount, 0) });
   const rows = inRange(from, to), now = sum(rows), was = sum(inRange(pf, pt));
-  const q = cust ? "&q=" + encodeURIComponent(cust) : "";
+  const q = cust ? "&cust=" + encodeURIComponent(cust) : "";
   const kpis = [
-    { label: "Booked", icon: Package, tone: "blue", n: now.booked, d: pct(now.booked, was.booked), to: "/all-orders" + (cust ? "?q=" + encodeURIComponent(cust) : ""), bad: false },
+    { label: "Booked", icon: Package, tone: "blue", n: now.booked, d: pct(now.booked, was.booked), to: "/all-orders" + (cust ? "?cust=" + encodeURIComponent(cust) : ""), bad: false },
     { label: "Picked up", icon: PackageCheck, tone: "green", n: now.picked, d: pct(now.picked, was.picked), to: "/pickup-requests", bad: false },
     { label: "In transit", icon: Truck, tone: "amber", n: now.transit, d: pct(now.transit, was.transit), to: "/all-orders?status=In%20Transit" + q, bad: false },
     { label: "Delivered", icon: CircleCheck, tone: "green", n: now.delivered, d: pct(now.delivered, was.delivered), to: "/all-orders?status=Delivered" + q, bad: false },
@@ -119,9 +119,14 @@ export default function Dashboard() {
       <div className="db-head">
         <div><small>Dashboard</small><h1>{partner.name}</h1><p>JDAC Franchise {partner.city} · {label}{cust ? " · " + cust : ""}</p></div>
         <div className="db-seg" role="group" aria-label="Period">{periods.map((x, i) => <button type="button" key={x} className={i === p ? "on" : ""} aria-pressed={i === p} onClick={() => setP(i)}>{x}</button>)}</div>
-        <label className={cust ? "db-cust on" : "db-cust"} title={`${names.length} customers · ${active} booked in this period`}><Users size={15} /><select value={cust} onChange={(e) => setCust(e.target.value)} aria-label="Customer">
-          <option value="">All customers ({names.length})</option>
-          {per.map((x) => <option key={x.n} value={x.n}>{x.n} · {x.c} {x.c === 1 ? "booking" : "bookings"}</option>)}</select></label>
+        <div className="db-cwrap">
+          <button type="button" className={cust ? "db-cust on" : "db-cust"} aria-haspopup="listbox" aria-expanded={pick} title={`${names.length} customers · ${active} booked in this period`} onClick={() => { setPick(!pick); setCq(""); }}><Users size={15} /><span>{cust || `All customers (${names.length})`}</span><ChevronDown size={14} /></button>
+          {pick && <><div className="db-cscrim" onClick={() => setPick(false)} /><div className="db-cpop">
+            <input autoFocus value={cq} onChange={(e) => setCq(e.target.value)} placeholder="Search customer name" aria-label="Search customer" />
+            <ul role="listbox">{!cq.trim() && <li><button type="button" className={!cust ? "on" : ""} onClick={() => { setCust(""); setPick(false); }}><b>All customers</b><small>{names.length} customers · {active} booked in this period</small></button></li>}
+              {per.filter((x) => x.n.toLowerCase().includes(cq.trim().toLowerCase())).slice(0, 30).map((x) => <li key={x.n}><button type="button" className={cust === x.n ? "on" : ""} onClick={() => { setCust(x.n); setPick(false); }}><b>{x.n}</b><small>{x.c} {x.c === 1 ? "booking" : "bookings"} in this period</small></button></li>)}
+              {!per.some((x) => x.n.toLowerCase().includes(cq.trim().toLowerCase())) && <li className="none">No customer matches.</li>}</ul></div></>}
+        </div>
         <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking</Link>
       </div>
       {p === 4 && <div className="db-filter"><span className="dates"><label>From<input type="date" value={d1} max={d2} onChange={(e) => setD1(e.target.value)} /></label><label>To<input type="date" value={d2} min={d1} max={iso(NOW)} onChange={(e) => setD2(e.target.value)} /></label></span></div>}
@@ -131,7 +136,7 @@ export default function Dashboard() {
           <p><span><IndianRupee size={12} />You earned ({FRANCHISE_MARGIN * 100}%) <strong>{rupee(now.rev * FRANCHISE_MARGIN)}</strong></span><span>{now.booked} bookings</span><span>Avg {rupee(now.rev / Math.max(1, now.booked))} per booking</span></p></Link>
         {kpis.map((k) => { const d = k.d, good = k.bad ? d <= 0 : d >= 0; return <Link href={k.to} key={k.label} className="db-kpi"><span className={"ico " + k.tone}><k.icon size={17} /></span><b>{k.n}</b><small>{k.label}</small><i className={d === 0 ? "" : good ? "up" : "down"}>{d === 0 ? "No change" : `${d > 0 ? "+" : ""}${d}%`} {versus[p]}</i></Link>; })}</div>
       <section className="db-card db-flow" aria-label="Shipment journey">
-        <header><div><h2>Shipment journey</h2><p>{label}{cust ? " · " + cust : ""} · tap a stage to open those orders</p></div><Link href={"/all-orders" + (cust ? "?q=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
+        <header><div><h2>Shipment journey</h2><p>{label}{cust ? " · " + cust : ""} · tap a stage to open those orders</p></div><Link href={"/all-orders" + (cust ? "?cust=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
         <ol>{journey.map((j, i) => <li key={j.l}><Link href={"/all-orders?status=" + encodeURIComponent(j.st) + q} style={{ color: j.c }}><span className="ic"><j.I size={17} /></span><b>{j.n}</b><small>{j.l}</small><i><em style={{ width: Math.max(6, (j.n / top) * 100) + "%" }} /></i></Link>{i < journey.length - 1 && <ChevronRight size={16} className="arr" aria-hidden="true" />}</li>)}</ol>
       </section>
       <PickupDesk cust={cust} below={<><LatestOrders cust={cust} /><Promo /></>} aside={<TransporterIds />} />
