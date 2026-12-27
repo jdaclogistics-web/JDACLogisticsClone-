@@ -120,7 +120,7 @@ export default function Dashboard() {
         <div><small>Dashboard</small><h1>{partner.name}</h1><p>JDAC Franchise {partner.city} · {label}{cust ? " · " + cust : ""}</p></div>
         <div className="db-seg" role="group" aria-label="Period">{periods.map((x, i) => <button type="button" key={x} className={i === p ? "on" : ""} aria-pressed={i === p} onClick={() => setP(i)}>{x}</button>)}</div>
         <div className="db-cwrap">
-          <button type="button" className={cust ? "db-cust on" : "db-cust"} aria-haspopup="listbox" aria-expanded={pick} title={`${names.length} customers · ${active} booked in this period`} onClick={() => { setPick(!pick); setCq(""); }}><Users size={15} /><span>{cust || `All customers (${names.length})`}</span><ChevronDown size={14} /></button>
+          <button type="button" className={cust ? "db-cust on" : "db-cust"} aria-haspopup="listbox" aria-expanded={pick} title={`${names.length} customers · ${active} booked in this period`} onClick={() => { setPick(!pick); setCq(""); }}><Users size={15} /><span>{cust || "All customers"}</span><ChevronDown size={14} /></button>
           {pick && <><div className="db-cscrim" onClick={() => setPick(false)} /><div className="db-cpop">
             <input autoFocus value={cq} onChange={(e) => setCq(e.target.value)} placeholder="Search customer name" aria-label="Search customer" />
             <ul role="listbox">{!cq.trim() && <li><button type="button" className={!cust ? "on" : ""} onClick={() => { setCust(""); setPick(false); }}><b>All customers</b><small>{names.length} customers · {active} booked in this period</small></button></li>}
