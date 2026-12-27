@@ -11,7 +11,7 @@ import { useStore } from "./Store";
 // Everything here is sample data. Connect customer search, places, rates, invoice reading and booking to your API.
 
 type City = (typeof cities)[number];
-type Addr = { name: string; phone: string; address: string; address2?: string; pin: string; city: string };
+type Addr = { name: string; phone: string; address: string; address2?: string; email?: string; gstin?: string; pin: string; city: string };
 type Cust = { name: string; mobile: string };
 type Saved = Addr & { label: string };
 // Carrier APIs limit each address line. Sample limit; set it to the real API limit.
@@ -54,6 +54,12 @@ const carriers = [
   { id: "courier", name: "Courier Express", mode: "courier", badge: "Single box", star: false, kg: 22, rank: 3, days: ["1 day", "2 days", "3–4 days"], door: [true, true] },
   { id: "air", name: "Air Cargo", mode: "air", badge: "Express", star: false, kg: 85, rank: 1, days: ["Same day", "Next day", "1–2 days"], door: [true, true] },
 ];
+// Sample of what the invoice reader returns. The invoice header is the consignor (name, address, email, GSTIN); the "Ship to" block is the consignee.
+const sampleInvoice = {
+  no: "INV-1042", value: "45000",
+  consignor: { name: "Kabir Joshi", company: "Peepal Tree Pickles Co.", phone: "9000000102", email: "accounts@peepaltree.example", gstin: "27ABCDE1234F1Z5", address: "12 Lokmanya Nagar, Sadashiv Peth", address2: "", pin: "411030", city: "Pune" },
+  consignee: { name: "Hetal Shah", company: "Sabarmati Kitchenware", phone: "9000000321", email: "purchase@sabarmatikitchen.example", gstin: "24ABCDE5678G1Z2", address: "14 Ashram Road", address2: "Near Income Tax Circle", pin: "380009", city: "Ahmedabad" },
+};
 const GST = 0.18, rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 export default function QuickBook() {
@@ -63,7 +69,7 @@ export default function QuickBook() {
   const [sheet, setSheet] = useState<"" | "from" | "to" | "dims" | "svc">(""), [edit, setEdit] = useState<"" | "kg" | "boxes">("");
   const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0);
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [copied, setCopied] = useState("");
-  const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
+  const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   const boxes = rows.reduce((t, r) => t + r.q, 0);
@@ -104,16 +110,22 @@ export default function QuickBook() {
   const book = (id: string) => { setPick(id); setDone(false); setStage(""); setQuote(false); if (!pk.address && savedPk[0]) setPk(savedPk[0]); else if (!pk.pin && from) setPk({ ...pk, pin: from.pin, city: from.city }); if (!dl.pin && to) setDl({ ...dl, pin: to.pin, city: to.city }); setTimeout(() => bookRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
   // Sample only: a real build sends the file to an invoice reader and fills the same fields from its answer.
   const readInvoice = () => {
-    const a = sellers[1], b = sellers[7];
-    setCust({ name: a.company, mobile: a.mobile }); const ca = cities.find((c) => c.city === a.city), cb = cities.find((c) => c.city === b.city); setFrom(ca ? { ...ca, pin: a.pin } : null); setTo(cb ? { ...cb, pin: b.pin } : null);
-    setPk({ name: a.contact, phone: a.mobile, address: a.address, pin: a.pin, city: a.city }); setDl({ name: b.contact, phone: b.mobile, address: b.address, pin: b.pin, city: b.city });
-    setMiss({ kg: true, boxes: true }); setInvOpen(true); setEdit(""); setPick(""); setF({ ...blank, invNo: "INV-1042", value: "45000" }); setItems(sampleItems);
-    setFromInvoice(true); setDone(false); setAdding(false); setSheet(""); if (file.current) file.current.value = "";
-    s.say("Sample invoice read. Pickup and delivery pincodes filled; check weight and boxes.");
+    const { consignor: a, consignee: b } = sampleInvoice, known = sellers.find((x) => x.company === a.company);
+    setCust({ name: a.company, mobile: a.phone }); const ca = cities.find((c) => c.city === a.city), cb = cities.find((c) => c.city === b.city); setFrom(ca ? { ...ca, pin: a.pin } : null); setTo(cb ? { ...cb, pin: b.pin } : null);
+    // Consignor: if this address is already saved for the customer it is simply selected; otherwise it opens as a new address to verify.
+    const samePk = !!known && known.address === a.address && known.pin === a.pin;
+    setPk({ name: a.name, phone: a.phone, address: a.address, address2: a.address2, email: a.email, gstin: a.gstin, pin: a.pin, city: a.city }); setPkNew(!samePk);
+    // Consignee: not in the saved list, so it opens as a new address to verify.
+    const sameDl = sellers.some((x) => x.address === b.address && x.pin === b.pin);
+    setDl({ name: b.name, phone: b.phone, address: b.address, address2: b.address2, email: b.email, gstin: b.gstin, pin: b.pin, city: b.city }); setDlNew(!sameDl);
+    setPend({ pk: !samePk, dl: !sameDl }); setInvCo({ pk: a.company, dl: b.company });
+    setMiss({ kg: true, boxes: true }); setInvOpen(true); setEdit(""); setPick(""); setF({ ...blank, invNo: sampleInvoice.no, value: sampleInvoice.value }); setItems(sampleItems);
+    setFromInvoice(true); setDone(false); setAdding(false); setSheet(""); setStage(""); if (file.current) file.current.value = "";
+    s.say("Sample invoice read. Check weight and boxes, then pick a transporter.");
   };
   const confirm = () => {
     const bad = (a: Addr) => !a.name.trim() || a.phone.replace(/\D/g, "").length < 10 || !a.address.trim();
-    const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : !items.some((x) => x.name.trim()) ? "Add at least one product" : "";
+    const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : pend.pk ? "Verify and save the pickup address read from the invoice" : pend.dl ? "Verify and save the delivery address read from the invoice" : !items.some((x) => x.name.trim()) ? "Add at least one product" : "";
     if (missing) return s.say(missing + " to book.");
     setStage("pay"); setTimeout(() => payRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
@@ -127,7 +139,7 @@ export default function QuickBook() {
   const wa = (text: string) => `https://wa.me/${cust ? "91" + cust.mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`;
   const mail = (subject: string, text: string) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   const copy = (key: string, text: string) => { try { navigator.clipboard.writeText(text).catch(() => {}); } catch {} setCopied(key); setTimeout(() => setCopied(""), 1800); };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
   const item = (i: number, patch: Partial<Item>) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -138,28 +150,38 @@ export default function QuickBook() {
   const savedPk: Saved[] = from ? [...(self && self.city === from.city ? [{ label: self.company, name: self.contact, phone: self.mobile, address: self.address, pin: self.pin, city: self.city }] : []),
     ...warehouses.filter((w) => w.city === from.city && w.pin).map((w) => ({ label: `${w.name} (drop at store)`, name: w.owner, phone: w.phone, address: w.line.split(",").slice(0, 2).join(","), pin: w.pin, city: w.city }))] : [];
   const savedDl: Saved[] = to ? sellers.filter((x) => x.city === to.city && x.company !== cust?.name).slice(0, 3).map((x) => ({ label: x.company, name: x.contact, phone: x.mobile, address: x.address, pin: x.pin, city: x.city })) : [];
-  const addr = (title: string, a: Addr, setA: (x: Addr) => void, base: Saved[], c: City | null, isNew: boolean, setNew: (v: boolean) => void, extra: Saved[], setExtra: (x: Saved[]) => void) => {
-    const saved = [...extra.filter((o) => !c || o.city === c.city), ...base], picked = saved.find((o) => o.address === a.address && o.phone === a.phone), form = isNew || !saved.length;
+  // One address book for the franchise: addresses saved in this session, every customer address and the stores. Any entry can be a pickup or a delivery.
+  const addressBook: Saved[] = [...morePk, ...moreDl, ...sellers.map((x) => ({ label: x.company, name: x.contact, phone: x.mobile, address: x.address, pin: x.pin, city: x.city })),
+    ...warehouses.filter((w) => w.pin).map((w) => ({ label: w.name, name: w.owner, phone: w.phone, address: w.line.split(",").slice(0, 2).join(","), pin: w.pin, city: w.city }))].filter((o, i, all) => all.findIndex((z) => z.address === o.address && z.pin === o.pin) === i);
+  const addr = (title: string, a: Addr, setA: (x: Addr) => void, base: Saved[], c: City | null, isNew: boolean, setNew: (v: boolean) => void, extra: Saved[], setExtra: (x: Saved[]) => void, k: "pk" | "dl") => {
+    // Default: addresses in this card's city. Typing searches the whole address book (every saved pickup, delivery and store address), so any of them can be used here.
+    const local = [...extra.filter((o) => !c || o.city === c.city), ...base], query = adrQ[k].trim().toLowerCase();
+    const saved = query ? addressBook.filter((o) => (o.label + " " + o.name + " " + o.phone + " " + o.address + " " + (o.address2 ?? "") + " " + o.city + " " + o.pin).toLowerCase().includes(query)).slice(0, 6) : local;
+    const picked = [...saved, ...local].find((o) => o.address === a.address && o.phone === a.phone), form = isNew || (!local.length && !query);
+    const use = (o: Saved) => { setA(o); setAdrQ({ ...adrQ, [k]: "" }); if (!c || o.city !== c.city || o.pin !== c.pin) { const city = cities.find((x) => x.city === o.city); if (city) (k === "pk" ? setFrom : setTo)({ ...city, pin: o.pin || city.pin }); } };
     const save = () => {
       if (!a.name.trim() || a.phone.replace(/\D/g, "").length !== 10 || !a.address.trim()) return s.say("Enter full name, a 10-digit mobile number and address line 1.");
-      setExtra([{ ...a, label: a.name.trim() }, ...extra.filter((o) => o.address !== a.address)]); setNew(false);
+      setExtra([{ ...a, label: (pend[k] && invCo[k]) || a.name.trim() }, ...extra.filter((o) => o.address !== a.address)]); setNew(false); setPend({ ...pend, [k]: false });
     };
     return (
       <div className="nb-box"><h3>{title}{c && <em>{c.city} · {a.pin || c.pin}</em>}</h3>
         {!form && <div className="nb-saved" role="radiogroup" aria-label={`Saved ${title.toLowerCase()}`}>
-          <small>Saved addresses in {c?.city}</small>
-          {saved.map((o) => <button type="button" key={o.label + o.address} role="radio" aria-checked={picked === o} className={picked === o ? "on" : ""} onClick={() => setA(o)}><i /><span><b>{o.label}</b><small>{o.name} · {o.phone}</small><small>{[o.address, o.address2].filter(Boolean).join(", ")}, {o.city} {o.pin}</small></span></button>)}
+          <div className="nb-search sm"><Search size={15} /><input value={adrQ[k]} onChange={(e) => setAdrQ({ ...adrQ, [k]: e.target.value })} placeholder="Search any saved address · name, area, pincode" aria-label={`Search saved addresses for ${title.toLowerCase()}`} /></div>
+          <small>{query ? `${saved.length} found in all saved addresses` : `Saved in ${c?.city} · ${local.length} of ${addressBook.length} addresses`}</small>
+          {query && !saved.length && <p className="nb-hint">Nothing matches. Add it as a new address below.</p>}
+          {saved.map((o) => <button type="button" key={o.label + o.address} role="radio" aria-checked={picked === o} className={picked === o ? "on" : ""} onClick={() => use(o)}><i /><span><b>{o.label}{fromInvoice && picked === o && <em className="match">Matches invoice</em>}</b><small>{o.name} · {o.phone}</small><small>{[o.address, o.address2].filter(Boolean).join(", ")}, {o.city} {o.pin}</small></span></button>)}
           <button type="button" className="add" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><Plus size={16} /><b>Add new address</b></button>
         </div>}
         {form && <div className="nb-grid">
-          <div className="wide nb-formhead"><b>New address</b>{saved.length > 0 && <button type="button" onClick={() => { setNew(false); setA(saved[0]); }}>‹ Saved addresses ({saved.length})</button>}</div>
+          <div className={pend[k] ? "wide nb-formhead inv" : "wide nb-formhead"}><b>{pend[k] ? `New address from invoice · ${invCo[k]}` : "New address"}</b>{pend[k] && <small>Not in saved addresses. Check each field, then verify and save.</small>}{saved.length > 0 && <button type="button" onClick={() => { setNew(false); setA(saved[0]); setPend({ ...pend, [k]: false }); }}>‹ Saved addresses ({saved.length})</button>}</div>
           <label>Full name<input autoFocus={isNew} value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Contact person" /></label>
           <label>Mobile number<input value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="10-digit mobile" /></label>
           <label className="wide">Address line 1<i>{a.address.length}/{ADDR_MAX}</i><input value={a.address} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, address: e.target.value })} placeholder="Shop / flat no., building" /></label>
           <label className="wide">Address line 2 (optional)<i>{(a.address2 ?? "").length}/{ADDR_MAX}</i><input value={a.address2 ?? ""} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, address2: e.target.value })} placeholder="Street, area, landmark" /></label>
           <label>Pincode<input value={a.pin} onChange={(e) => setA({ ...a, pin: e.target.value.replace(/\D/g, "").slice(0, 6) })} inputMode="numeric" placeholder="6 digits" /></label>
           <label>City<input value={a.city} onChange={(e) => setA({ ...a, city: e.target.value })} placeholder="City" /></label>
-          <button type="button" className="nb-navy wide" onClick={save}>Save address</button>
+          <label className="wide">Email (optional)<input value={a.email ?? ""} onChange={(e) => setA({ ...a, email: e.target.value })} inputMode="email" placeholder="For invoice and tracking updates" /></label>
+          <button type="button" className={pend[k] ? "nb-orange wide" : "nb-navy wide"} onClick={save}>{pend[k] ? "Verify & save address" : "Save address"}</button>
         </div>}
       </div>
     );
@@ -299,10 +321,11 @@ export default function QuickBook() {
         </aside>
       {chosen && !done && !stage && <div className="nb-bookstep" ref={bookRef}>
           <div className="nb-bhead"><b>Book · {chosen.name}</b><small>{cust ? `For ${cust.name}` : "Choose the customer at the top"}</small>
-            {fromInvoice ? <span className="nb-tag">Filled from invoice — please verify</span> : <button type="button" className="nb-ghost" onClick={() => file.current?.click()}><FileUp size={15} />Upload invoice to auto-fill</button>}</div>
-          <div className="nb-three3">
-            {addr("Pickup address", pk, setPk, savedPk, from, pkNew, setPkNew, morePk, setMorePk)}
-            {addr("Delivery address", dl, setDl, savedDl, to, dlNew, setDlNew, moreDl, setMoreDl)}
+            {fromInvoice && <span className="nb-tag">From invoice {f.invNo}</span>}</div>
+          {fromInvoice && <div className="nb-invsum"><span><small>Consignor</small><b>{sampleInvoice.consignor.company}</b><i>GSTIN {sampleInvoice.consignor.gstin} · {sampleInvoice.consignor.email}</i></span><span><small>Consignee</small><b>{sampleInvoice.consignee.company}</b><i>GSTIN {sampleInvoice.consignee.gstin} · {sampleInvoice.consignee.email}</i></span><span><small>Invoice</small><b>{f.invNo} · {rupee(+f.value || 0)}</b><i>{items.filter((x) => x.name.trim()).length} products · {items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs</i></span></div>}
+        <div className="nb-three3">
+            {addr("Pickup address", pk, setPk, savedPk, from, pkNew, setPkNew, morePk, setMorePk, "pk")}
+            {addr("Delivery address", dl, setDl, savedDl, to, dlNew, setDlNew, moreDl, setMoreDl, "dl")}
             <div className="nb-box inv"><h3>Invoice details</h3><div className="nb-grid">
               <label>Invoice no.<input value={f.invNo} onChange={set("invNo")} placeholder="INV-0001" /></label>
               <label>Invoice value (₹)<input value={f.value} onChange={set("value")} inputMode="numeric" placeholder="0" /></label>
