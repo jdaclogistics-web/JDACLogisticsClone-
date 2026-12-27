@@ -35,7 +35,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <aside className={menu ? "side open" : "side"}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <Link href="/" className="brand"><img src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/logo.png"} alt={brand.full} width={204} height={39} /></Link>
+        <Link href="/" className="brand"><img src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/logo.png"} alt={brand.full} width={204} height={39} /><img className="mark" src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/mark.png"} alt={brand.full} width={40} height={24} /></Link>
         <nav aria-label="Main">
           <Link href="/" title="Dashboard" className={path === "/" ? "top on" : "top"}><Gauge size={19} />Dashboard</Link>
           {nav.map((g) => { const I = icons[g.icon], o = open === g.title; return (

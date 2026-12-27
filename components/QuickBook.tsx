@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ArrowRight, Bus, Check, CircleCheck, FileUp, MapPin, Package, Plane, Printer, Send, TrainFront, Truck, UserPlus } from "lucide-react";
+import { ArrowRight, Bus, Check, CircleCheck, FileUp, ChevronDown, MapPin, Package, Plane, Plus, Printer, Search, Send, TrainFront, Truck, X } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { useStore } from "./Store";
 
@@ -37,7 +37,7 @@ const place = (q: string) => {
 
 export default function QuickBook() {
   const s = useStore(), file = useRef<HTMLInputElement>(null);
-  const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [adding, setAdding] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", gst: "" });
+  const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [adding, setAdding] = useState(false), [listOpen, setListOpen] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", gst: "" });
   const [f, setF] = useState(blank), [dims, setDims] = useState(false), [svc, setSvc] = useState(false), [unit, setUnit] = useState<"cm" | "inch" | "feet">("cm"), [shown, setShown] = useState(false), [filter, setFilter] = useState("all"), [sort, setSort] = useState("cheap"), [pick, setPick] = useState("");
   const [door, setDoor] = useState({ pickup: true, delivery: true }), [add, setAdd] = useState({ pack: false, floor: false, ins: false, cod: false, appt: false });
   const [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [done, setDone] = useState(false);
@@ -49,7 +49,7 @@ export default function QuickBook() {
   const open = priced.filter((r) => !r.off), cheapest = [...open].sort((a, b) => a.total - b.total)[0]?.id, fastest = [...open].sort((a, b) => a.rank - b.rank)[0]?.id;
   const rates = [...priced].sort((a, b) => +a.off - +b.off || (sort === "cheap" ? a.total - b.total : a.rank - b.rank)).map((r) => ({ ...r, tag: r.id === cheapest ? "Cheapest" : r.id === fastest ? "Fastest" : "" }));
   const extras = Object.values(add).filter(Boolean).length;
-  const chosen = rates.find((r) => r.id === pick && !r.off), matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 4) : sellers.slice(0, 3);
+  const chosen = rates.find((r) => r.id === pick && !r.off), matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : sellers.slice(0, 6);
   const route = A && B ? `${A.city} → ${B.city}` : "", short = chosen ? chosen.total - s.op : 0;
 
   const choose = (x: (typeof sellers)[number]) => {
@@ -108,18 +108,26 @@ export default function QuickBook() {
         <div className="qb-left">
       <div className="qb-step tint">
         <span className="qb-n">1</span><b className="qb-t">Customer</b>
-        {cust ? <><span className="qb-cust"><Check size={16} strokeWidth={3} />{cust.name} · {cust.mobile}</span><button type="button" className="qb-ghost" onClick={() => setCust(null)}>Change</button></> : <>
-          <input className="qb-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Customer mobile number or name" aria-label="Find customer" />
-          {matches.map((x) => <button type="button" key={x.id} className="qb-ghost" onClick={() => choose(x)}>{x.company}<small> · {x.city}</small></button>)}
-          {!matches.length && <small className="qb-note">No saved customer found.</small>}
-          <button type="button" className="qb-ghost blue" onClick={() => setAdding(!adding)}><UserPlus size={16} />New walk-in customer</button>
-          {adding && <div className="qb-new">
-            <label>Customer / business name<input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="e.g. Sharma Electricals" /></label>
-            <label>Mobile number<input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value })} inputMode="numeric" placeholder="10-digit mobile" /></label>
-            <label>GSTIN (optional)<input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value })} placeholder="For B2B invoice" /></label>
-            <button type="button" className="qb-solid" onClick={register}>Register &amp; select</button>
-          </div>}
-        </>}
+        <div className="qb-combo">
+          <Search size={17} className="lead" />
+          <input className="qb-find" role="combobox" aria-expanded={listOpen} aria-controls="qb-custlist" aria-label="Customer name or mobile" autoComplete="off"
+            value={cust ? `${cust.name} · ${cust.mobile}` : find} readOnly={!!cust} placeholder="Customer name or mobile"
+            onFocus={() => !cust && setListOpen(true)} onBlur={() => setTimeout(() => setListOpen(false), 150)} onChange={(e) => { setFind(e.target.value); setListOpen(true); }}
+            onKeyDown={(e) => { if (e.key === "Escape") setListOpen(false); if (e.key === "Enter" && matches[0] && !cust) { e.preventDefault(); choose(matches[0]); setListOpen(false); } }} />
+          {cust ? <button type="button" className="clear" aria-label="Change customer" onClick={() => { setCust(null); setFind(""); }}><X size={16} /></button> : <ChevronDown size={17} className="tail" />}
+          {listOpen && !cust && <ul id="qb-custlist" role="listbox">
+            {matches.map((x) => <li key={x.id} role="option" aria-selected={false}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { choose(x); setListOpen(false); }}><b>{x.company}</b><small>{x.contact} · {x.mobile} · {x.city}</small></button></li>)}
+            {!matches.length && <li className="none">No customer found. Use + to add a new one.</li>}
+            {matches.length > 0 && <li className="more">{find.trim() ? `${matches.length} match${matches.length > 1 ? "es" : ""}` : `Showing ${matches.length} of ${sellers.length} · type to search`}</li>}
+          </ul>}
+        </div>
+        <button type="button" className={adding ? "qb-plus on" : "qb-plus"} aria-label="New walk-in customer" title="New walk-in customer" aria-expanded={adding} onClick={() => { setAdding(!adding); setListOpen(false); }}><Plus size={20} /></button>
+        {adding && <div className="qb-new">
+          <label>Customer / business name<input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="e.g. Sharma Electricals" /></label>
+          <label>Mobile number<input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value })} inputMode="numeric" placeholder="10-digit mobile" /></label>
+          <label>GSTIN (optional)<input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value })} placeholder="For B2B invoice" /></label>
+          <button type="button" className="qb-solid" onClick={register}>Add customer</button>
+        </div>}
       </div>
 
       <form className="qb-ship" onSubmit={(e) => { e.preventDefault(); check(); }}>
