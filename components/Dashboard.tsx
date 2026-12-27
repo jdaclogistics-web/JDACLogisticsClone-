@@ -12,10 +12,10 @@ import { FRANCHISE_MARGIN, modes } from "./QuickBook";
 // Booking lives on its own page, opened with the New booking button. All figures are samples until the API is connected.
 const periods = ["Today", "Yesterday", "This week", "This month"], versus = ["vs yesterday", "vs day before", "vs last week", "vs last month"];
 const kpis = [
-  { label: "Booked", icon: Package, tone: "blue", n: [5, 5, 31, 128], d: [0, 25, 12, 9], to: "/all-orders" },
+  { label: "Booked", icon: Package, tone: "blue", n: [5, 5, 31, 128], d: [0, 25, 12, 9], to: "/all-orders?status=New" },
   { label: "Picked up", icon: PackageCheck, tone: "green", n: [2, 4, 27, 119], d: [-50, 33, 8, 11], to: "/pickup-requests" },
-  { label: "In transit", icon: Truck, tone: "amber", n: [9, 8, 14, 22], d: [13, 0, 17, 5], to: "/all-orders" },
-  { label: "Delivered", icon: CircleCheck, tone: "green", n: [4, 6, 21, 97], d: [-33, 20, 5, 14], to: "/all-orders" },
+  { label: "In transit", icon: Truck, tone: "amber", n: [9, 8, 14, 22], d: [13, 0, 17, 5], to: "/all-orders?status=In%20Transit" },
+  { label: "Delivered", icon: CircleCheck, tone: "green", n: [4, 6, 21, 97], d: [-33, 20, 5, 14], to: "/all-orders?status=Delivered" },
   { label: "NDR", icon: TriangleAlert, tone: "red", n: [1, 0, 2, 5], d: [0, 0, 0, -17], to: "/ndr-orders", bad: true },
 ];
 // Booking revenue = what customers paid for bookings in the period (GST included). Earned = the franchise's 1% share of it.
@@ -100,7 +100,7 @@ export default function Dashboard() {
         {kpis.map((k) => { const d = k.d[p], good = k.bad ? d <= 0 : d >= 0; return <Link href={k.to} key={k.label} className="db-kpi"><span className={"ico " + k.tone}><k.icon size={17} /></span><b>{k.n[p]}</b><small>{k.label}</small><i className={d === 0 ? "" : good ? "up" : "down"}>{d === 0 ? "No change" : `${d > 0 ? "+" : ""}${d}%`} {versus[p]}</i></Link>; })}</div>
       <section className="db-card db-flow" aria-label="Shipment journey">
         <header><div><h2>Shipment journey</h2><p>{periods[p]} · tap a stage to open those orders</p></div><Link href="/all-orders" className="db-link">All orders <ArrowRight size={13} /></Link></header>
-        <ol>{journey.map(([l, c, v, I], i) => <li key={l}><Link href="/all-orders" style={{ color: c }}><span className="ic"><I size={17} /></span><b>{v[p]}</b><small>{l}</small><i><em style={{ width: Math.max(6, (v[p] / top) * 100) + "%" }} /></i></Link>{i < journey.length - 1 && <ChevronRight size={16} className="arr" aria-hidden="true" />}</li>)}</ol>
+        <ol>{journey.map(([l, c, v, I], i) => <li key={l}><Link href={"/all-orders?status=" + encodeURIComponent(["New", "Pending Pickup", "In Transit", "Out For Delivery", "Delivered"][i])} style={{ color: c }}><span className="ic"><I size={17} /></span><b>{v[p]}</b><small>{l}</small><i><em style={{ width: Math.max(6, (v[p] / top) * 100) + "%" }} /></i></Link>{i < journey.length - 1 && <ChevronRight size={16} className="arr" aria-hidden="true" />}</li>)}</ol>
       </section>
       <PickupDesk aside={<Promo />} />
       <div className="db-two">

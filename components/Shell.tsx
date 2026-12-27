@@ -1,4 +1,5 @@
 "use client";
+import TrackSearch from "./TrackSearch";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
@@ -52,6 +53,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <button className="burger" aria-label="Menu" onClick={() => setMenu(true)}><Menu size={20} /></button>
           <button className="railbtn" aria-label={mini ? "Expand menu" : "Collapse menu"} title={mini ? "Expand menu" : "Collapse menu"} aria-pressed={mini} onClick={() => rail(!mini)}>{mini ? <ChevronsRight size={20} /> : <ChevronsLeft size={20} />}</button>
           <b className="bar-title">{titles[slug] ?? ""}</b>
+          <TrackSearch />
           <Purse />
           <button className="bell" aria-label="Notifications" onClick={() => s.say("No new notifications.")}><Bell size={21} /><i>0</i></button>
           <span className="who">{partner.name}</span>

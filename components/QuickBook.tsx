@@ -437,14 +437,16 @@ export default function QuickBook() {
         <aside className="nb-prices" aria-label="Prices">
           <div className="nb-vtabs" role="tablist"><button type="button" role="tab" aria-selected={view === "prices"} className={view === "prices" ? "on" : ""} onClick={() => setView("prices")}>Prices{ready && <i>{all.length}</i>}</button><button type="button" role="tab" aria-selected={view === "orders"} className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>{cust ? "Past bookings" : "All orders"}<i>{past.length}</i></button></div>
           {view === "prices" && <>
-          <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from 100+ transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>{ready && <div className={markup ? "nb-markup on" : "nb-markup"} role="group" aria-label="Your markup">
-              <span>Your markup <b>{markup > 0 ? "+" : ""}{markup}%</b>{markup === MARKUP_MAX && <em>Highest</em>}{markup === MARKUP_MIN && <em>Lowest</em>}</span>
-              <button type="button" aria-label="Lower markup" disabled={markup <= MARKUP_MIN} onClick={() => setMarkup(markup - 1)}><Minus size={13} /></button>
-              <small>{MARKUP_MIN}%</small><input type="range" min={MARKUP_MIN} max={MARKUP_MAX} step={1} value={markup} style={{ "--p": ((markup - MARKUP_MIN) / (MARKUP_MAX - MARKUP_MIN)) * 100 + "%" } as React.CSSProperties} onChange={(e) => setMarkup(+e.target.value)} aria-label={`Markup from ${MARKUP_MIN}% to ${MARKUP_MAX}%`} /><small>+{MARKUP_MAX}%</small>
-              <button type="button" aria-label="Raise markup" disabled={markup >= MARKUP_MAX} onClick={() => setMarkup(markup + 1)}><Plus size={13} /></button>
-              {markup !== 0 && <button type="button" className="reset" onClick={() => setMarkup(0)}>Reset</button>}</div>}
+          <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from 100+ transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>
             {ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
             {chosen && !done ? <button type="button" className="nb-quote" onClick={() => { setPick(""); setStage(""); }}>Change transporter</button> : <Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} />}</div>
+          {ready && <div className={markup ? "nb-markup on" : "nb-markup"} role="group" aria-label="Your markup">
+              <span>Your markup</span>
+              <button type="button" aria-label="Lower markup" disabled={markup <= MARKUP_MIN} onClick={() => setMarkup(markup - 1)}><Minus size={14} /></button>
+              <small>{MARKUP_MIN}%</small><input type="range" min={MARKUP_MIN} max={MARKUP_MAX} step={1} value={markup} style={{ "--p": ((markup - MARKUP_MIN) / (MARKUP_MAX - MARKUP_MIN)) * 100 + "%" } as React.CSSProperties} onChange={(e) => setMarkup(+e.target.value)} aria-label={`Markup from ${MARKUP_MIN}% to ${MARKUP_MAX}%`} /><small>+{MARKUP_MAX}%</small>
+              <button type="button" aria-label="Raise markup" disabled={markup >= MARKUP_MAX} onClick={() => setMarkup(markup + 1)}><Plus size={14} /></button>
+              <b className={markup === MARKUP_MAX || markup === MARKUP_MIN ? "end" : ""} aria-live="polite">{markup > 0 ? "+" : ""}{markup}%</b>
+              <button type="button" className="reset" disabled={markup === 0} onClick={() => setMarkup(0)}>Reset</button></div>}
           {ready && quote && <div className="nb-qbar" role="toolbar" aria-label="Quotation">
             <b>{quoted.length ? `${quoted.length} selected` : "Tick transporters below"}</b>
             {quoted.length > 0 ? <><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer">WhatsApp</a><a href={mail("JDAC freight quotation", quoteText)}>Email</a><button type="button" onClick={() => copy("q", quoteText)}>{copied === "q" ? `Copied ${quoted.length} ✓` : "Copy"}</button></> : <small>{cust ? `Quote goes to ${cust.name}` : "Choose a customer to send on WhatsApp directly"}</small>}
