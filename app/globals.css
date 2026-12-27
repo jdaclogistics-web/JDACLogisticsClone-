@@ -1008,3 +1008,45 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .orders .otable .st-new { background: #fff1ea; color: #c2410c; } .orders .otable .st-manifested { background: #eef0ff; color: #4338ca; } .orders .otable .st-pendingpickup { background: #fff3d6; color: #8a5a00; } .orders .otable .st-intransit, .orders .otable .st-outfordelivery { background: #e6f1ff; color: #1d4ed8; } .orders .otable .st-delivered { background: #e8f6ef; color: #17694a; } .orders .otable .st-rtodelivered { background: #fde8e6; color: #b3261e; }
 .orders .amt { font-size: 13px; margin-top: 3px; } .orders .amt i { font-size: 10px; }
 .orders .ostatus .chips button.on { margin: 0; }
+
+/* invoice: pick the customer from the two parties */
+.nb-ship .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; } .nb-ship .two button.party { display: grid; gap: 2px; align-content: start; min-height: 0; padding: 9px 11px; border: 1.5px solid #cfd8ee; border-radius: 11px; background: #fff; text-align: left; cursor: pointer; }
+.nb-ship .two button.party:hover { border-color: var(--jb); box-shadow: 0 0 0 1px var(--jb); } .nb-ship .party i { font: 700 10px var(--head); font-style: normal; letter-spacing: .05em; text-transform: uppercase; color: var(--mut); } .nb-ship .party b { font: 800 14px var(--head); color: var(--ink); overflow-wrap: anywhere; } .nb-ship .party span { font: 500 11.5px var(--head); color: var(--mut); overflow-wrap: anywhere; }
+.nb-ship .party em { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; font: 700 12px var(--head); font-style: normal; color: #c2410c; } .nb-ship .party em.have { color: #17694a; }
+@media (max-width: 820px) { .nb-ship .two { grid-template-columns: minmax(0, 1fr); } }
+.nb-quote.mk { gap: 5px; } .nb-quote.mk.on { border-color: var(--orange); background: #fff7f2; color: #a33a10; }
+
+/* settings */
+.st { gap: 14px; } .st-card { display: grid; gap: 9px; } .st-card > header h2 { margin: 0; font: 800 15px var(--head); color: var(--ink); } .st-card > header p { margin: 1px 0 0; font-size: 12.5px; color: var(--mut); } .st .wh-form { border-color: var(--ln, #e3e8f2); } .st .wh-form .full { grid-column: 1 / -1; } .st .wh-form a { color: var(--jb); font-weight: 700; }
+.st-check { display: flex !important; align-items: center; gap: 8px; font: 600 13px var(--head) !important; color: var(--ink) !important; } .st-check input { width: 17px; height: 17px; accent-color: var(--jb); flex: none; }
+.st-facts { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--ln, #e3e8f2); border-radius: 12px; background: #fff; overflow: hidden; } .st-facts > div { padding: 10px 12px; border-left: 1px solid var(--ln, #e3e8f2); } .st-facts > div:first-child { border-left: 0; } .st-facts dt { font: 700 10.5px var(--head); letter-spacing: .04em; text-transform: uppercase; color: var(--mut); } .st-facts dd { margin: 3px 0 0; font: 800 15px var(--head); color: var(--ink); }
+.st-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; } .st-seg button { height: 38px; padding: 0 14px; border: 1.5px solid #d5dbe8; border-radius: 10px; background: #fff; font: 700 13px var(--head); color: var(--ink); } .st-seg button.on { border-color: var(--jb); background: #f3f6fd; color: var(--jb); box-shadow: 0 0 0 1px var(--jb); }
+@media (max-width: 820px) { .st-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-facts > div:nth-child(odd) { border-left: 0; } .st-facts > div:nth-child(n+3) { border-top: 1px solid var(--ln, #e3e8f2); } }
+
+/* invoice step: e-way bill number and transporter ID share one row */
+.nb-adr.inv .nb-grid .nb-ewrow { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 10px; align-items: end; } .nb-ewrow .ew { display: grid; gap: 3px; min-width: 0; } .nb-ewrow .ew > span { display: flex; align-items: baseline; gap: 6px; font: 700 11.5px var(--head); color: var(--mut); }
+.nb-ewrow .ew em { font: 600 10.5px var(--head); font-style: normal; color: var(--mut); } .nb-ewrow .ew.must em { color: #8a5a00; background: #fff3d6; padding: 1px 6px; border-radius: 6px; } .nb-ewrow .ew.must input { border-color: #e7b84f; }
+.nb-adr.inv .nb-grid .nb-ewrow .nb-tid { grid-column: auto; min-height: 42px; margin: 0; }
+@media (max-width: 820px) { .nb-adr.inv .nb-grid .nb-ewrow { grid-template-columns: minmax(0, 1fr); } }
+
+.nb-paymode button:disabled { opacity: .55; background: #f4f6fa; cursor: not-allowed; }
+
+/* booking confirmed: send details to the customer */
+.nb-bshare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 10px; border: 1px solid #bfe3d2; border-radius: 12px; background: #fff; } .nb-bshare > span { flex: 1 1 220px; min-width: 0; display: grid; } .nb-bshare > span b { font: 700 13.5px var(--head); color: var(--ink); } .nb-bshare > span small { font-size: 11.5px; color: var(--mut); }
+.nb-bshare a, .nb-bshare button { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid #cfd8ee; background: #fff; font: 700 12px var(--head); color: var(--jb); text-decoration: none; white-space: nowrap; } .nb-bshare a.nbwa { background: #128c4a; border-color: #128c4a; color: #fff; }
+
+/* label, LR copy and manifest preview */
+.nb-docview { display: grid; gap: 10px; } .nb-docview .tabs { display: inline-flex; padding: 3px; background: #eef1f8; border-radius: 10px; justify-self: start; } .nb-docview .tabs button { height: 32px; padding: 0 13px; border-radius: 8px; font: 700 12.5px var(--head); color: var(--mut); } .nb-docview .tabs button.on { background: #fff; color: var(--jb); box-shadow: 0 1px 3px #0c1d4820; }
+.nb-docview .paper { max-height: 62vh; overflow: auto; padding: 12px; border-radius: 12px; background: #e9edf5; display: flex; justify-content: flex-start; } .nb-docview .paper iframe { flex: none; margin: 0 auto; border: 0; background: #fff; box-shadow: 0 4px 16px #0c1d4826; border-radius: 4px; }
+.nb-docview .acts { display: flex; flex-wrap: wrap; gap: 8px; } .nb-docview .acts button { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #cfd8ee; background: #fff; font: 700 13px var(--head); color: var(--jb); } .nb-docview .acts .go { background: var(--jb); border-color: var(--jb); color: #fff; } .nb-docview .acts .nbwa { background: #128c4a; border-color: #128c4a; color: #fff; }
+
+.tk-doc { display: grid; gap: 10px; } .tk-doc .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .tk-doc .top button { height: 38px; padding: 0 14px; border-radius: 10px; background: #23408e; color: #fff; font: 700 13px var(--head); border: 0; white-space: nowrap; } .tk-doc .paper { overflow: auto; padding: 12px; border-radius: 12px; background: #e9edf5; display: flex; } .tk-doc .paper iframe { flex: none; margin: 0 auto; border: 0; background: #fff; box-shadow: 0 4px 16px #0c1d4826; }
+.nb-docs > div { flex-wrap: wrap; }
+.nb-docs > div { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nb-docs button { font-size: 10.5px; padding: 0 4px; } @media (max-width: 1250px) { .nb-docs { grid-template-columns: minmax(0, 1fr); } }
+
+.tk-doc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .tk-doc li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #dfe5f1; border-radius: 10px; background: #fff; } .tk-doc li.on { border-color: #23408e; } .tk-doc li b { flex: 1 1 120px; font: 700 14px var(--head); color: #0f1f4d; }
+.tk-doc li span { display: flex; flex-wrap: wrap; gap: 5px; } .tk-doc li button { height: 34px; padding: 0 11px; border-radius: 8px; border: 1px solid #cfd8ee; background: #fff; font: 700 12px var(--head); color: #23408e; } .tk-doc li button:first-child { background: #23408e; border-color: #23408e; color: #fff; } .tk-doc > small { color: #5b6785; font-size: 12px; }
+.nb-docs > div.all { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0; border: 0; background: none; } .nb-docs > div.all button { min-height: 38px; font-size: 12.5px; }
+
+.nb-ewrow .nb-tid { flex-wrap: wrap; row-gap: 2px; } .nb-ewrow .nb-tid > small { flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .nb-ewrow .nb-tid code { flex: 1 1 auto; overflow: visible; font-size: 13.5px; }
+.nb-docs > div > b { grid-column: 1 / -1; } .nb-docs > div.all button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

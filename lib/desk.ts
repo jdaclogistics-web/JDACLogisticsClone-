@@ -77,3 +77,10 @@ export const dueByCustomer = sellers.map((c) => { const rows = dueOrders.filter(
 export const PAY_LINK = "https://rzp.io/l/sample-link";
 export const trackUrl = (awb: string, base: string) => base + "/track/?awb=" + awb;
 export const dueMessage = (x: (typeof dueByCustomer)[number], base: string) => [`Namaste ${x.c.contact},`, `${rupee(x.due)} is pending for ${x.rows.length} JDAC ${x.rows.length === 1 ? "shipment" : "shipments"} picked up from you (pay after pickup):`, ...x.rows.slice(0, 6).map((d) => `• ${d.o.no} · ${d.o.from.city} → ${d.o.to.city} · ${rupee(d.o.amount)} · track: ${trackUrl(d.o.awb, base)}`), x.rows.length > 6 ? `• and ${x.rows.length - 6} more` : "", "", `Pay here: ${PAY_LINK}`, "Thank you. JDAC Logistics · www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+
+// Link to one shipping document (label, LR copy, manifest), no login. The key stops anyone who only knows the AWB from opening a document with addresses on it.
+// SAMPLE KEY: it is worked out from the AWB here. On the server it must be a random secret saved with the booking.
+export const docKey = (awb: string) => { let h = 2166136261; for (const c of "jdac:" + awb.toUpperCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
+// One short link per shipment: tracking plus label, LR copy and manifest to view, download or print. On jdac.in this becomes jdac.in/s/<code>.
+export const shipUrl = (awb: string, base: string) => `${base}/track/?d=${awb}.${docKey(awb)}`;
+export const docUrl = (awb: string, kind: string, base: string) => `${shipUrl(awb, base)}&doc=${kind}`;

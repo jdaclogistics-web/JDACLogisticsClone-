@@ -1,7 +1,7 @@
 export type NavGroup = { title: string; icon: string; items: [slug: string, label: string][] };
 export const nav: NavGroup[] = [
   { title: "Shipment Booking", icon: "box", items: [["create-order", "Add Order"], ["all-orders", "All Orders"], ["bulk-pickup", "Bulk Pickup Request"], ["ndr-orders", "NDR Orders"], ["weight-discrepancies", "Weight Discrepancies"]] },
-  { title: "Franchise", icon: "store", items: [["pickup-requests", "Pickups"], ["onboard-contacts", "Onboard Customers"], ["withdrawals", "Earnings & Withdrawals"], ["onboarding-settings", "Bank Details"]] },
+  { title: "Franchise", icon: "store", items: [["pickup-requests", "Pickups"], ["onboard-contacts", "Onboard Customers"], ["withdrawals", "Earnings & Withdrawals"], ["onboarding-settings", "Bank Details"], ["settings", "Settings"]] },
   { title: "Billing", icon: "bill", items: [["billing-invoice-report", "Billing Invoices"], ["shipping-charge-report", "Shipping Charges"], ["passbook", "Passbook"], ["recharge-history", "Recharge History"]] },
   { title: "COD Management", icon: "cash", items: [["cod-remittance", "COD Remittance"]] },
   { title: "Customer/Seller", icon: "users", items: [["customer-list", "Customer List"], ["warehouse", "Warehouses"], ["kyc-request", "Customer KYC"]] },
@@ -21,5 +21,5 @@ export const titles: Record<string, string> = {
   "customer-list": "My Customers", warehouse: "Warehouses", "freight-calculator": "Shipping Rate Calculator", "pending-customer": "Customer KYC", "approved-customer": "Customer KYC",
   "kyc-request": "Customer KYC", role: "Staff and Roles", staff: "Staff and Roles", "order-report": "Reports", "user-wise-report": "Reports", "ndr-report": "Reports",
   passbook: "Billing", "recharge-history": "Billing", "shipping-charge-report": "Billing", "billing-invoice-report": "Billing",
-  "support-tickets": "Support", "other-charges-master": "Other Charges",
+  "support-tickets": "Support", "other-charges-master": "Other Charges", settings: "Settings",
 };

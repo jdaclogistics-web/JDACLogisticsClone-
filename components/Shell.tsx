@@ -3,7 +3,7 @@ import TrackSearch from "./TrackSearch";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { ReceiptText, BarChart3, Bell, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
+import { Settings as SettingsIcon, ReceiptText, BarChart3, Bell, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
 import { brand, partner } from "@/lib/brand";
 import { nav, parents, titles } from "@/lib/nav";
 import { money } from "@/lib/data";
@@ -66,6 +66,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <Link href="/withdrawals" role="menuitem"><PiggyBank size={16} />Earnings<b>{money(s.earn)}</b></Link>
               <Link href="/onboarding-settings" role="menuitem"><Banknote size={16} />Bank details</Link>
               <Link href="/staff" role="menuitem"><Users size={16} />Staff and roles</Link>
+              <Link href="/settings" role="menuitem"><SettingsIcon size={16} />Settings</Link>
               <Link href="/support-tickets" role="menuitem"><IdCard size={16} />Support</Link>
               <button type="button" role="menuitem" className="out" onClick={() => { setAcct(false); s.sample("Log out"); }}><LogOut size={16} />Log out</button>
             </div></>}

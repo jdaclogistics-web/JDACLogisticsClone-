@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
+import { Mail, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
 import { fullName, idLine, transporterId, transporters } from "@/lib/transporters";
@@ -9,9 +9,10 @@ import Modal from "./Modal";
 import { lookupPin } from "@/lib/pin";
 import { readCard } from "@/lib/card";
 import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
-import { DOCS, docImage, docPage, type DocBooking, type DocKind } from "@/lib/docs";
+import { DOCS, docPage, type DocBooking, type DocKind } from "@/lib/docs";
 import { brand, partner } from "@/lib/brand";
 import { emailHtml } from "@/lib/emailer";
+import { docUrl, shipUrl, trackUrl } from "@/lib/desk";
 import { useBase } from "@/lib/useBase";
 import { useStore } from "./Store";
 
@@ -27,13 +28,13 @@ type Saved = Addr & { label: string; uses?: number; last?: string; kind?: "picku
 const ADDR_MAX = 50;
 type Row = { l: string; b: string; h: string; q: number };
 type Unit = "CM" | "IN" | "FT";
-const EWAY_ABOVE = 50000; // above this invoice value an e-way bill is required. It does NOT block the booking: it can be added afterwards.
+const EWAY_FROM = 50000; // from this invoice value an e-way bill is required; below it the number is optional. It does NOT block the booking: it can be added afterwards.
 // If a transporter API refuses a booking without it, make it compulsory here for that transporter.
 const DRAFT = "jdac-booking-draft";
 const noCard = { name: "", address: "", address2: "", pin: "", city: "" };
 const noAddr: Addr = { name: "", phone: "", address: "", pin: "", city: "" };
 const blank = { invNo: "", ord: "", value: "", eway: "", cod: "" };
-type ShipOne = { name: string; mobile: string; email: string; gst: string; addr: CardAddr };
+type ShipOne = { name: string; mobile: string; email: string; gst: string; addr: CardAddr; have?: string };
 type Shipper = (ShipOne & { like: string[]; alt?: ShipOne }) | null;
 type CardAddr = { name: string; address: string; address2: string; pin: string; city: string } | null;
 type Item = { name: string; qty: string; hsn: string; rate: string };
@@ -75,6 +76,8 @@ export const carriers = [
   { id: "bluedart", name: "Bluedart", mode: "air", badge: "Express", star: true, kg: 85, rank: 1, days: ["Next day", "Next day", "1–2 days"], door: [true, true] },
 ];
 // Sample: which transporters pack the goods, and which deliver above the ground floor.
+// To pay is offered only by transporters that have switched it on in their vendor panel (sample list until that flag comes from the API).
+const TOPAY = ["tciexpress", "gati", "dpworld", "delhivery"];
 const PACKERS = ["delhivery", "gati", "movin"], FLOORS = ["delhivery", "gati", "movin", "tciexpress", "bluedart"];
 const GST = 0.18, rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
@@ -92,6 +95,7 @@ export default function QuickBook() {
   const pasteRef = useRef<(f?: File) => void>(() => {});
   useEffect(() => { const on = (e: ClipboardEvent) => { const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/") || x.type === "application/pdf"); if (f) { e.preventDefault(); pasteRef.current(f); } }; window.addEventListener("paste", on); return () => window.removeEventListener("paste", on); }, []);
   const base = useBase();
+  const [mkOpen, setMkOpen] = useState(false), [aadhaar, setAadhaar] = useState("");
   const [qSent, setQSent] = useState<{ at: string; via: string } | null>(null);
   const sentNow = (via: string) => setQSent({ at: new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }), via });
   const [adrOpen, setAdrOpen] = useState({ pk: false, dl: false }), [adrTab, setAdrTab] = useState({ pk: "", dl: "" });
@@ -141,7 +145,7 @@ export default function QuickBook() {
   if (svc.pack) extras.push([`Packaging by transporter · ₹${PACK_PER_KG}/kg`, PACK_PER_KG * bill]);
   if (floors) extras.push([`Floor delivery by transporter · ${floors} × ₹${FLOOR_PER_KG}/kg`, FLOOR_PER_KG * bill * floors]);
   const fees = extras.reduce((n, x) => n + x[1], 0), own = mine.reduce((n, x) => n + x[1], 0);
-  const all = carriers.filter((c) => (c.mode !== "courier" || boxes === 1) && (!svc.pack || PACKERS.includes(c.id)) && (!floors || FLOORS.includes(c.id))).map((c) => {
+  const all = carriers.filter((c) => (c.mode !== "courier" || boxes === 1) && (!svc.pack || PACKERS.includes(c.id)) && (!floors || FLOORS.includes(c.id)) && (pay !== "topay" || TOPAY.includes(c.id))).map((c) => {
     const m = modes.find((x) => x.id === c.mode)!, list = Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), up = Math.round((list * markup) / 100), off = pay === "prepaid" ? Math.round((list + up) * PREPAID_DISCOUNT) : 0, freight = list + up - off;
     const lines: [string, number][] = [["Base freight", list / (1 + GST)], ["GST 18% (included)", list - list / (1 + GST)], ...(up ? [[`Your markup ${markup > 0 ? "+" : ""}${markup}%`, up] as [string, number]] : []), ...(off ? [[`Prepaid discount ${PREPAID_DISCOUNT * 100}%`, -off] as [string, number]] : []), ...extras, ...mine];
     return { ...c, icon: m.icon, color: m.color, label: m.label, total: freight + fees + own, due: freight + fees - up, pre: freight + fees + own - (off ? 0 : Math.round((list + up) * PREPAID_DISCOUNT)), earn: Math.round(list * FRANCHISE_MARGIN) + up + own, eta: c.days[zone], lines };
@@ -206,7 +210,7 @@ export default function QuickBook() {
     if (fromCard) { setMorePk([{ ...fromCard, label: name, owner: name, kind: "pickup" }, ...morePk.filter((o) => !sameAddr(o, fromCard))]); if (!pend.pk || !pk.address) { setPk(fromCard); setPend({ ...pend, pk: false }); } else if (sameAddr(pk, fromCard) || pk.address === fromCard.address) { setPk(fromCard); setPend({ ...pend, pk: false }); }
       if (!from && fromCard.pin.length === 6) lookupPin(fromCard.pin, fromCard.city).then((t) => t && setFrom(t)); }
     else if (!pend.pk) setPk({ ...noAddr, pin: from?.pin ?? "", city: from?.city ?? "" });
-    setAdding(false); setNu({ name: "", mobile: "", email: "", gst: "" }); setCardAddr(null); s.say("Customer added. Their login is the mobile number.");
+    setAdding(false); setNu({ name: "", mobile: "", email: "", gst: "" }); setAadhaar(""); setCardAddr(null); s.say("Customer added. Their login is the mobile number.");
   };
   const anyPin = /^[1-9]\d{5}$/.test(q.trim()), [pinBusy, setPinBusy] = useState(false);
   const usePin = async () => { setPinBusy(true); const town = await lookupPin(q.trim()); setPinBusy(false); if (town) place(town); };
@@ -234,7 +238,7 @@ export default function QuickBook() {
           const hit = x.address ? bookFor.find((o) => (x.pin && o.pin === x.pin && key(o.address) === key(x.address)) || (x.phone && o.phone === x.phone && o.city === x.city)) : undefined;
           setNew(false); if (hit) { setA(hit); return false; } const some = !!(x.address || x.name || x.phone); setA(some ? x : { ...noAddr, pin: x.pin, city: x.city }); return some;
         };
-        const pA = asAddr(A, ta), dA = asAddr(B, tb); setShipper(!cust && !known && !mine && (A.company || A.mobile) ? { name: A.company, mobile: A.mobile, email: A.email, gst: A.gstin, addr: pA.address ? { name: A.person || A.company, address: pA.address, address2: pA.address2 ?? "", pin: pA.pin, city: pA.city } : null, like, alt: B.company || B.mobile ? { name: B.company, mobile: B.mobile, email: B.email, gst: B.gstin, addr: dA.address ? { name: B.person || B.company, address: dA.address, address2: dA.address2 ?? "", pin: dA.pin, city: dA.city } : null } : undefined } : null);
+        const pA = asAddr(A, ta), dA = asAddr(B, tb); setShipper(!cust && !known && !mine && (A.company || A.mobile) ? { name: A.company, mobile: A.mobile, email: A.email, gst: A.gstin, addr: pA.address ? { name: A.person || A.company, address: pA.address, address2: pA.address2 ?? "", pin: pA.pin, city: pA.city } : null, like, alt: B.company || B.mobile ? { have: (sellers.find((x) => (B.company && k12(x.company) === k12(B.company)) || (B.mobile && x.mobile === B.mobile))?.company) ?? added.find((x) => (B.mobile && x.mobile === B.mobile) || (B.company && k12(x.name) === k12(B.company)))?.name, name: B.company, mobile: B.mobile, email: B.email, gst: B.gstin, addr: dA.address ? { name: B.person || B.company, address: dA.address, address2: dA.address2 ?? "", pin: dA.pin, city: dA.city } : null } : undefined } : null);
         const pendPk = place(pA, "pk", setPk, setPkNew), pendDl = place(dA, "dl", setDl, setDlNew);
         setPend({ pk: pendPk, dl: pendDl }); setInvCo({ pk: A.company, dl: B.company }); setAdrOpen({ pk: false, dl: false }); if (ta) setFrom(ta); if (tb) setTo(tb);
         if (v.kg) setKg(v.kg); if (v.boxes) setRows([{ l: "", b: "", h: "", q: v.boxes }]); setMiss({ kg: !v.kg, boxes: !v.boxes });
@@ -279,6 +283,11 @@ export default function QuickBook() {
   const payText = chosen ? ["*JDAC Logistics* · Payment request", "", cust ? `*For:* ${cust.name}` : "", `*Route:* ${from?.city} ${from?.pin} → ${to?.city} ${to?.pin}`, `*Shipment:* ${bill} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, f.invNo ? `*Invoice / order no.:* ${f.invNo}` : "", `*Amount:* ${rupee(chosen.total)} (GST included)`, "", `Pay securely here: ${payLink}`, "Card, UPI and net banking accepted.", "", `${partner.name}, JDAC Franchise ${partner.city}${myPhone.trim() ? " · " + myPhone.trim() : ""}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n") : "";
   const wa = (text: string) => `https://wa.me/${cust ? "91" + cust.mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`;
   const plain = (t: string) => t.replace(/\*/g, "");
+  const bookText = (b: DocBooking) => ["*JDAC Logistics* · Booking confirmed", "", `*AWB:* ${b.awb}`, `*Order no.:* ${b.no}`, `*Transporter:* ${fullName(b.carrier)}`, `*Route:* ${b.from.city} ${b.from.pin} → ${b.to.city} ${b.to.pin}`,
+    `*Shipment:* ${b.kg} kg, ${b.boxes} ${b.boxes === 1 ? "box" : "boxes"}${b.goods ? " · " + b.goods : ""}`, `*Pickup from:* ${[b.from.name, b.from.address, b.from.city, b.from.pin].filter(Boolean).join(", ")}`, `*Deliver to:* ${[b.to.name, b.to.address, b.to.city, b.to.pin].filter(Boolean).join(", ")}`,
+    b.invNo ? `*Goods invoice no.:* ${b.invNo}` : "", b.eway ? `*E-way bill:* ${b.eway}` : "", `*Payment:* ${b.pay}`, "", `Track it and get the label, LR copy and manifest (no login): ${shipUrl(b.awb, base)}`, "",
+    "*Please note*", "• The shipping label must be pasted on every box before pickup.", "• The freight invoice is raised by JDAC after delivery, once a month for all your shipments.",
+    brand.phone ? `• For help call ${brand.phone}.` : "", "", `${partner.name}, JDAC Franchise ${partner.city}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
   const copyDesign = async (m: { src: string; body: string; q?: boolean }, gmail: string) => {
     if (m.q) sentNow("email");
     const win = window.open(gmail, "_blank"); // opened first, inside the click, so the browser does not block it
@@ -394,21 +403,18 @@ export default function QuickBook() {
   const pastDoc = (o: Past): DocBooking => ({ awb: o.awb, no: o.no, date: o.date, carrier: o.carrier, mode: o.mode, cust: o.cust, from: o.from, to: o.to, kg: o.kg, boxes: o.boxes, invNo: o.invNo, value: o.value, eway: "", goods: "As per invoice", total: o.amount, pay: o.pay, cod: 0, franchise });
   const named = items.filter((x) => x.name.trim());
   const cur: DocBooking | null = done && chosen ? { awb, no: f.ord, date: dayText(Date.now() + 198e5), carrier: chosen.name, mode: chosen.label, cust: cust?.name ?? "", from: { ...pk, label: everyBook.find((o) => sameAddr(o, pk))?.label }, to: { ...dl, label: everyBook.find((o) => sameAddr(o, dl))?.label },
-    kg: bill, boxes, invNo: f.invNo, value, eway: ewayLater ? "" : f.eway, goods: named.slice(0, 3).map((x) => `${x.name} × ${x.qty}`).join(", ") + (named.length > 3 ? ` + ${named.length - 3} more` : ""), total: chosen.total, pay: PAY[pay], cod: svc.cod ? +f.cod || 0 : 0, franchise } : null;
-  const openDoc = (kind: DocKind, b: DocBooking) => window.open(URL.createObjectURL(new Blob([docPage(kind, b)], { type: "text/html" })), "_blank");
-  const shareDoc = async (kinds: DocKind[], b: DocBooking, mobile: string) => {
-    const text = `JDAC Logistics · ${kinds.map((x) => DOCS[x].full).join(", ")}\nAWB ${b.awb} · Order ${b.no}\n${b.from.city} → ${b.to.city} · ${b.kg} kg · ${bx(b.boxes)}\n${b.carrier} (${b.mode}) · ${b.date}`;
-    const files = (await Promise.all(kinds.map((x) => docImage(x, b)))).filter((x): x is File => !!x);
-    // On a phone the pictures go straight into the share sheet (WhatsApp, mail…). On a computer they download and the customer's WhatsApp chat opens.
-    if (files.length && window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files })) { try { await navigator.share({ files, text }); return; } catch (err) { if ((err as Error).name === "AbortError") return; } }
-    files.forEach((file) => { const el = document.createElement("a"); el.href = URL.createObjectURL(file); el.download = file.name; el.click(); });
-    window.open(`https://wa.me/${mobile ? "91" + mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`, "_blank");
-    s.say(files.length ? `${files.length === 1 ? "Picture" : files.length + " pictures"} downloaded. Attach in the WhatsApp chat that opened.` : "WhatsApp opened with the booking details.");
-  };
+    kg: bill, boxes, invNo: f.invNo, value, eway: f.eway, goods: named.slice(0, 3).map((x) => `${x.name} × ${x.qty}`).join(", ") + (named.length > 3 ? ` + ${named.length - 3} more` : ""), total: chosen.total, pay: PAY[pay], cod: svc.cod ? +f.cod || 0 : 0, franchise } : null;
+  const [docView, setDocView] = useState<{ kind: DocKind; b: DocBooking } | null>(null);
+  const openDoc = (kind: DocKind, b: DocBooking) => setDocView({ kind, b });
+  const printDoc = (kind: DocKind, b: DocBooking) => window.open(URL.createObjectURL(new Blob([docPage(kind, b)], { type: "text/html" })), "_blank");
+  // Documents go to the customer as links (no login): nothing is downloaded, WhatsApp opens with the message ready.
+  const docLinks = (kinds: DocKind[], b: DocBooking) => `*JDAC Logistics* · ${kinds.length === 3 ? "Shipping documents" : kinds.map((x) => DOCS[x].full).join(", ")}\nAWB ${b.awb} · ${b.from.city} → ${b.to.city} · ${b.kg} kg · ${bx(b.boxes)} · ${fullName(b.carrier)}\n\n${kinds.length === 1 ? `${DOCS[kinds[0]].full}: ${docUrl(b.awb, kinds[0], base)}` : `Label, LR copy and manifest: ${shipUrl(b.awb, base)}`}\n\nOpen the link to view, download, print or share.`;
+  const shareDoc = (kinds: DocKind[], b: DocBooking, mobile: string) => { window.open(`https://wa.me/${mobile ? "91" + mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(docLinks(kinds, b))}`, "_blank"); };
   const docIcons = { label: Tag, lr: ScrollText, manifest: ClipboardList };
   const docBar = (b: DocBooking, mobile: string) => <div className="nb-docs">
-    {(Object.keys(DOCS) as DocKind[]).map((x) => { const I = docIcons[x]; return <div key={x}><b><I size={15} />{DOCS[x].full}</b><button type="button" onClick={() => openDoc(x, b)}><Printer size={13} />View / print</button><button type="button" className="nbwa" onClick={() => shareDoc([x], b, mobile)}><Send size={13} />Share</button></div>; })}
-    <button type="button" className="all nbwa" onClick={() => shareDoc(["label", "lr", "manifest"], b, mobile)}><Send size={14} />Send all 3 to the customer on WhatsApp</button>
+    {(Object.keys(DOCS) as DocKind[]).map((x) => { const I = docIcons[x]; return <div key={x}><b><I size={15} />{DOCS[x].full}</b><button type="button" onClick={() => openDoc(x, b)}><Printer size={13} />View</button><button type="button" className="nbwa" onClick={() => shareDoc([x], b, mobile)}><Send size={13} />WhatsApp</button><button type="button" onClick={() => copy("d" + x + b.awb, docUrl(b.awb, x, base))}>{copied === "d" + x + b.awb ? <Check size={13} /> : <Link2 size={13} />}{copied === "d" + x + b.awb ? "Copied" : "Copy link"}</button></div>; })}
+    <div className="all"><button type="button" className="nbwa" onClick={() => shareDoc(["label", "lr", "manifest"], b, mobile)}><Send size={14} />WhatsApp all 3</button>
+      <button type="button" onClick={() => copy("all" + b.awb, shipUrl(b.awb, base))}>{copied === "all" + b.awb ? <Check size={14} /> : <Link2 size={14} />}{copied === "all" + b.awb ? "Link copied" : "Copy link for all 3"}</button></div>
   </div>;
 
   const vtabs = <div className="nb-vtabs" role="tablist"><button type="button" role="tab" aria-selected={view === "prices"} className={view === "prices" ? "on" : ""} onClick={() => setView("prices")}>Prices{ready && <i>{all.length}</i>}</button><button type="button" role="tab" aria-selected={view === "orders"} className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>{cust ? "Past bookings" : "All orders"}<i>{past.length}</i></button></div>;
@@ -440,12 +446,15 @@ export default function QuickBook() {
               {cust && !adding && <button type="button" className="nb-histbtn" disabled={!past.length} onClick={() => { setView("orders"); setHq(""); setHroute(""); }}><Clock size={14} />{past.length ? `${past.length} past booking${past.length > 1 ? "s" : ""} with you · last ${past[0].date}` : "No bookings with you yet"}{past.length > 0 && <ChevronRight size={14} />}</button>}
               {invMatch && cust?.name === invMatch && !adding && <p className="nb-match"><CircleCheck size={14} />Shipper on the invoice is your customer <b>{invMatch}</b>. Their saved pickup address is selected.</p>}
               {shipper && !cust && !adding && <div className="nb-ship">
-                <small>Shipper on the invoice · not in your customers yet</small>
-                <b>{shipper.name || "Name not found"}</b><span>{[shipper.mobile, shipper.gst && "GSTIN " + shipper.gst, shipper.addr && [shipper.addr.address, shipper.addr.city, shipper.addr.pin].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
-                <div><button type="button" className="nb-orange" onClick={() => { setNu({ name: shipper.name, mobile: shipper.mobile, email: shipper.email, gst: shipper.gst }); setCardAddr(shipper.addr); setAdding(true); setListOpen(false); }}><Plus size={14} />Add as new customer</button>
-                  {shipper.like.map((n) => <button type="button" key={n} onClick={() => { const x = sellers.find((q) => q.company === n); if (x) { setCust({ name: x.company, mobile: x.mobile }); setShipper(null); } }}>Use {n}</button>)}
-                  {shipper.alt && <button type="button" title="The invoice was read the other way round" onClick={() => { const { like: _l, alt, ...me } = shipper; void _l; setShipper({ ...alt!, like: [], alt: me }); }}>Customer is {shipper.alt.name || shipper.alt.mobile} instead</button>}
-                  <button type="button" onClick={() => setListOpen(true)}>Choose another</button><button type="button" onClick={() => setShipper(null)}>Ignore</button></div>
+                <small>Two parties on this invoice · who is your customer?</small>
+                <div className="two">{([["Sender · bill from", shipper], ["Receiver · bill to", shipper.alt]] as const).map(([lab, x]) => x && <button type="button" key={lab} className="party" onClick={() => {
+                  const old = x.have ? sellers.find((q) => q.company === x.have) : undefined, mine = x.have ? added.find((q) => q.name === x.have) : undefined;
+                  if (old) { setCust({ name: old.company, mobile: old.mobile }); setShipper(null); } else if (mine) { setCust(mine); setShipper(null); }
+                  else { setNu({ name: x.name, mobile: x.mobile, email: x.email, gst: x.gst }); setCardAddr(x.addr); setAdding(true); setListOpen(false); } }}>
+                  <i>{lab}</i><b>{x.name || "Name not found"}</b><span>{[x.mobile, x.gst && "GSTIN " + x.gst, x.addr && [x.addr.city, x.addr.pin].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "No contact details read"}</span>
+                  <em className={x.have ? "have" : ""}>{x.have ? <><CircleCheck size={13} />Your customer · select</> : <><Plus size={13} />Add as customer</>}</em></button>)}</div>
+                <div>{shipper.like.map((n) => <button type="button" key={n} onClick={() => { const x = sellers.find((q) => q.company === n); if (x) { setCust({ name: x.company, mobile: x.mobile }); setShipper(null); } }}>Use {n}</button>)}
+                  <button type="button" onClick={() => setListOpen(true)}>Someone else</button><button type="button" onClick={() => setShipper(null)}>Ignore</button></div>
               </div>}
               {adding && <div className="nb-new">
                 <span className="span head">{shipper && nu.name === shipper.name ? "New customer from the invoice" : "New walk-in customer"}<input ref={cardFile} type="file" accept="image/*" hidden onChange={(e) => { scanCard(e.target.files?.[0]); e.target.value = ""; }} />
@@ -454,6 +463,7 @@ export default function QuickBook() {
                 <label><span>Mobile number</span><input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="Mobile number" aria-label="Mobile number" onKeyDown={(e) => { if (e.key === "Enter") register(); }} /></label>
                 <label><span>Email ID <i>optional</i></span><input value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} inputMode="email" placeholder="Email ID (optional)" aria-label="Email ID, optional" /></label>
                 <label><span>GSTIN <i>optional</i></span><input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value.toUpperCase() })} placeholder="GSTIN (optional)" aria-label="GSTIN, optional" /></label>
+                <label><span>Aadhaar no. <i>optional · for KYC</i></span><input value={aadhaar} onChange={(e) => setAadhaar(e.target.value.replace(/\D/g, "").slice(0, 12))} inputMode="numeric" autoComplete="off" placeholder="12 digits" aria-label="Aadhaar number, optional" /></label>
                 <label className="span"><span>Address <i>optional · saved as default pickup address</i></span><input value={cardAddr?.address ?? ""} maxLength={ADDR_MAX} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), address: e.target.value })} placeholder="Shop / building, street, area" aria-label="Address, optional" /></label>
                 <label><span>Pincode <i>optional</i></span><input value={cardAddr?.pin ?? ""} inputMode="numeric" placeholder="Pincode" aria-label="Pincode, optional" onChange={(e) => { const pin = e.target.value.replace(/\D/g, "").slice(0, 6); setCardAddr((c) => ({ ...(c ?? noCard), pin })); if (pin.length === 6) lookupPin(pin).then((t) => t && setCardAddr((c) => (c && c.pin === pin ? { ...c, city: t.city } : c))); }} /></label>
                 <label><span>City <i>optional</i></span><input value={cardAddr?.city ?? ""} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), city: e.target.value })} placeholder="City" aria-label="City, optional" /></label>
@@ -513,7 +523,7 @@ export default function QuickBook() {
               {sheet === "svc" && <div className="nb-svcgrid">
                 <div><b>Goods payment</b><Seg v={svc.cod ? "COD" : "Prepaid"} opts={["Prepaid", "COD"]} on={(o) => setSvc({ ...svc, cod: o === "COD" })} /><small>{svc.cod ? "We collect from the buyer" : "Buyer has already paid"}</small></div>
                 <div><b>Appointment delivery</b><Seg v={svc.appt ? "Yes" : "No"} opts={["No", "Yes"]} on={(o) => setSvc({ ...svc, appt: o === "Yes" })} /><small>Fixed time slot at receiver</small></div>
-                <div className="full"><b>Freight mode</b><Seg v={PAY[pay]} opts={[PAY.prepaid, PAY.later, PAY.topay]} on={(o) => setPay((Object.keys(PAY) as (keyof typeof PAY)[]).find((k) => PAY[k] === o) ?? "later")} /><small>{pay === "prepaid" ? `Customer pays now · ${PREPAID_DISCOUNT * 100}% discount applied` : pay === "topay" ? `Receiver pays at delivery · ₹${TO_PAY_CHARGE} charge added` : `Customer pays after pickup · Prepaid gets ${PREPAID_DISCOUNT * 100}% off`}</small></div>
+                <div className="full"><b>Freight mode</b><Seg v={PAY[pay]} opts={[PAY.prepaid, PAY.later, PAY.topay]} on={(o) => setPay((Object.keys(PAY) as (keyof typeof PAY)[]).find((k) => PAY[k] === o) ?? "later")} /><small>{pay === "prepaid" ? `Customer pays now · ${PREPAID_DISCOUNT * 100}% discount applied` : pay === "topay" ? `Receiver pays at delivery · ₹${TO_PAY_CHARGE} charge added · only transporters that accept To pay are shown` : `Customer pays after pickup · Prepaid gets ${PREPAID_DISCOUNT * 100}% off`}</small></div>
                 <div className="full"><b>Insurance</b><Seg v={INS[ins]} opts={[INS.owner, INS.carrier, INS.third]} on={(o) => setIns((Object.keys(INS) as (keyof typeof INS)[]).find((k) => INS[k] === o) ?? "owner")} /><small>{ins === "owner" ? "Owner's risk · no charge" : ins === "carrier" ? "Transporter covers damage · charged on invoice value" : "Separate insurer policy · widest cover, costs the most"}</small></div>
                 <div><b>Packaging</b><Seg v={svc.pack ? "Yes" : "No"} opts={["No", "Yes"]} on={(o) => setSvc({ ...svc, pack: o === "Yes" })} /><small>{svc.pack ? `${rupee(PACK_PER_KG * bill)} · only transporters that pack are shown` : `₹${PACK_PER_KG}/kg · done by the transporter`}</small></div>
                 <div><b>Floor delivery</b><div className="nb-floor" role="group" aria-label="Delivery floor"><button type="button" aria-label="Lower floor" onClick={() => setFloors(Math.max(0, floors - 1))}>−</button><b>{floors ? `Floor ${floors}` : "Ground"}</b><button type="button" aria-label="Higher floor" onClick={() => setFloors(Math.min(30, floors + 1))}>+</button></div><small>{floors ? `${rupee(FLOOR_PER_KG * bill * floors)} · only transporters that deliver upstairs` : `₹${FLOOR_PER_KG}/kg per floor · ground free`}</small></div>
@@ -543,9 +553,10 @@ export default function QuickBook() {
           {view === "prices" && <>
           <div className="nb-phead">{vtabs}<b>{ready ? `${all.length} prices found` : "Prices from your transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"} · {INS[ins]} insurance</small>}</b>
             {ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
+            {ready && !qSent && <button type="button" className={markup ? "nb-quote mk on" : "nb-quote mk"} aria-expanded={mkOpen} onClick={() => setMkOpen(!mkOpen)}><Percent size={14} />{markup ? `Markup ${markup > 0 ? "+" : ""}${markup}%` : "Markup"}</button>}
             {chosen && !done ? <button type="button" className="nb-quote" onClick={() => { setPick(""); setStage(""); }}>Change transporter</button> : <Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} />}</div>
           {ready && qSent && <div className="nb-qlock" role="status"><Lock size={15} /><span>Quotation sent {qSent.via === "copied" ? "(copied)" : "by " + qSent.via} at {qSent.at} · price fixed{markup ? ` with markup ${markup > 0 ? "+" : ""}${markup}%` : ""}</span><button type="button" onClick={() => setQSent(null)}>Change price</button></div>}
-          {ready && !qSent && <div className={markup ? "nb-markup on" : "nb-markup"} role="group" aria-label="Your markup">
+          {ready && !qSent && mkOpen && <div className={markup ? "nb-markup on" : "nb-markup"} role="group" aria-label="Your markup">
               <span>Your markup</span>
               <button type="button" aria-label="Lower markup" disabled={markup <= MARKUP_MIN} onClick={() => setMarkup(markup - 1)}><Minus size={14} /></button>
               <small>{MARKUP_MIN}%</small><input type="range" min={MARKUP_MIN} max={MARKUP_MAX} step={1} value={markup} style={{ "--p": ((markup - MARKUP_MIN) / (MARKUP_MAX - MARKUP_MIN)) * 100 + "%" } as React.CSSProperties} onChange={(e) => setMarkup(+e.target.value)} aria-label={`Markup from ${MARKUP_MIN}% to ${MARKUP_MAX}%`} /><small>+{MARKUP_MAX}%</small>
@@ -607,10 +618,11 @@ export default function QuickBook() {
               {invNow && <div className="nb-grid">
               <label>Invoice or order no.<span className="nb-auto"><input value={f.invNo} onChange={set("invNo")} placeholder="Either number" /><button type="button" onClick={() => auto("ord")}><Sparkles size={13} />Auto</button></span></label>
               <label>Invoice value (₹){priced && <i>Auto · qty × rate</i>}<input value={f.value} onChange={set("value")} readOnly={priced} className={priced ? "auto" : ""} inputMode="numeric" placeholder="0" /></label>
-              {value > EWAY_ABOVE && <div className={value > EWAY_ABOVE ? "wide nb-eway must" : "wide nb-eway"}><span>E-way bill{value > EWAY_ABOVE && <em>Required · invoice above {rupee(EWAY_ABOVE)} · can be added later</em>}<Seg v={ewayLater ? "At pickup" : "Now"} opts={["Now", "At pickup"]} on={(o) => setEwayLater(o === "At pickup")} /></span>
-                {ewayLater ? <small>{value > EWAY_ABOVE ? "E-way bill is required for this invoice. You can book now and add the number afterwards, before the pickup." : "The customer gives the e-way bill number at pickup."}</small> : <input value={f.eway} onChange={set("eway")} inputMode="numeric" placeholder="E-way bill number" aria-label="E-way bill number" />}</div>}
-              <div className="wide nb-tid"><small>Transporter ID</small>
-                {tid ? <><code>{fullName(chosen.name)} · {tid}</code><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\nTransporter: *${fullName(chosen.name)}*\nTransporter ID: *${tid}*`)} target="_blank" rel="noreferrer" title={cust ? `Opens WhatsApp to ${cust.name} · ${cust.mobile}` : "Opens WhatsApp"}><MessageCircle size={13} />WhatsApp</a><button type="button" onClick={() => copy("tid", idLine(chosen.name, tid))}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button></> : <b>ID not added for this transporter yet</b>}</div>
+              <div className="wide nb-ewrow">
+                <label className={value >= EWAY_FROM ? "ew must" : "ew"}><span>E-way bill no.<em>{value >= EWAY_FROM ? `Required from ${rupee(EWAY_FROM)} · can be added later` : "optional"}</em></span><input value={f.eway} onChange={set("eway")} inputMode="numeric" placeholder="12 digits, if the customer has it" maxLength={12} /></label>
+                <div className="nb-tid"><small>{fullName(chosen.name)} · Transporter ID</small>
+                {tid ? <><code>{tid}</code><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\nTransporter: *${fullName(chosen.name)}*\nTransporter ID: *${tid}*`)} target="_blank" rel="noreferrer" title={cust ? `Opens WhatsApp to ${cust.name} · ${cust.mobile}` : "Opens WhatsApp"}><MessageCircle size={13} />WhatsApp</a><button type="button" onClick={() => copy("tid", idLine(chosen.name, tid))}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button></> : <b>ID not added for this transporter yet</b>}</div>
+              </div>
               {svc.cod && <label className="wide">COD amount to collect (₹)<input value={f.cod} onChange={set("cod")} inputMode="numeric" placeholder="Paid to the customer's bank" /></label>}
               <div className="wide nb-items">
                 <div className="head"><b>Products <i>{items.filter((x) => x.name.trim()).length}</i></b><small>{items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs{priced ? ` · ${rupee(sumItems(items))}` : ""}</small></div>
@@ -635,6 +647,14 @@ export default function QuickBook() {
           </div>
         </div>}
 
+        {docView && <Modal title={DOCS[docView.kind].full} sub={`AWB ${docView.b.awb} · ${fullName(docView.b.carrier)} · sample layout`} onClose={() => setDocView(null)}>
+          <div className="nb-docview">
+            <div className="tabs" role="tablist">{(Object.keys(DOCS) as DocKind[]).map((k) => <button type="button" key={k} role="tab" aria-selected={docView.kind === k} className={docView.kind === k ? "on" : ""} onClick={() => setDocView({ ...docView, kind: k })}>{DOCS[k].full}</button>)}</div>
+            <div className="paper"><iframe title={DOCS[docView.kind].full} srcDoc={docPage(docView.kind, docView.b)} style={{ width: DOCS[docView.kind].w + 40, height: DOCS[docView.kind].h + 40 }} /></div>
+            <div className="acts"><button type="button" className="go" onClick={() => printDoc(docView.kind, docView.b)}><Printer size={14} />Print or save as PDF</button>
+              <button type="button" className="nbwa" onClick={() => shareDoc([docView.kind], docView.b, cust?.mobile ?? "")}><Send size={14} />Share with customer</button></div>
+          </div>
+        </Modal>}
         {mailBox && <Modal title="Email to the customer" sub="Check the message, then send it from Gmail or your mail app" icon={<Send size={18} />} onClose={() => setMailBox(null)}>
           <div className="nb-mail">
             <label>To<input value={mailTo || cust?.email || ""} onChange={(e) => setMailTo(e.target.value)} inputMode="email" placeholder="Customer's email ID" /></label>
@@ -661,7 +681,7 @@ export default function QuickBook() {
           </dl>
           {/* The payment step follows the freight mode: Pay after pickup, Prepaid or To pay. It can be changed here. */}
           <div className="nb-paymode" role="group" aria-label="How the customer pays">
-            {([["later", "Pay after pickup", "Customer pays once picked up"], ["prepaid", "Prepaid", `${PREPAID_DISCOUNT * 100}% off · pays now`], ["topay", "To pay", "Receiver pays at delivery"]] as const).map(([k, l, d]) => <button type="button" key={k} className={pay === k ? "on" : ""} aria-pressed={pay === k} onClick={() => { setPay(k); setStage("pay"); }}><b>{l}</b><small>{d}</small></button>)}
+            {([["later", "Pay after pickup", "Customer pays once picked up"], ["prepaid", "Prepaid", `${PREPAID_DISCOUNT * 100}% off · pays now`], ["topay", "To pay", "Receiver pays at delivery"]] as const).map(([k, l, d]) => <button type="button" key={k} className={pay === k ? "on" : ""} aria-pressed={pay === k} disabled={k === "topay" && !TOPAY.includes(chosen.id)} onClick={() => { setPay(k); setStage("pay"); }}><b>{l}</b><small>{k === "topay" ? (TOPAY.includes(chosen.id) ? `Receiver pays · ${rupee(TO_PAY_CHARGE)} to-pay charge added` : `Not offered by ${fullName(chosen.name)}`) : d}</small></button>)}
           </div>
           {pay === "topay" && <div className="nb-payopt go"><div><b>Nothing to collect now</b><small>The receiver pays {rupee(chosen.total)} to the transporter at delivery.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To pay at delivery")}>Book shipment</button></p></div>}
           {pay === "later" && <div className="nb-payopt go"><div><b>Nothing to collect now</b><small>{rupee(chosen.total)} shows under Pending payments after pickup, with a payment link to send. Paying now instead saves {rupee(chosen.total - chosen.pre)}.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To collect after pickup")}>Book shipment</button></p></div>}
@@ -677,6 +697,11 @@ export default function QuickBook() {
 
         {done && chosen && cur && <div className="nb-done2" role="status" ref={doneRef}>
           <div className="dtop"><span><Check size={20} strokeWidth={3} /></span><div className="grow"><b>Booking confirmed · AWB {awb}</b><small>Order {f.ord} · {chosen.name} · {route} · {rupee(chosen.total)} · {paid}</small></div><button type="button" className="nb-orange" onClick={reset}>New booking</button></div>
+          <div className="nb-bshare"><span><b>Send booking details to the customer</b><small>AWB, route, addresses and one link to track and get the label, LR copy and manifest. No price.</small></span>
+            <a className="nbwa" href={wa(bookText(cur))} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a>
+            <button type="button" onClick={() => { setMailTo(cust?.email ?? ""); setMailBox({ subject: `JDAC booking confirmed · AWB ${cur.awb}`, body: plain(bookText(cur)), src: bookText(cur) }); }}><Mail size={14} />Email</button>
+            <button type="button" onClick={() => copy("bk", plain(bookText(cur)))}>{copied === "bk" ? <Check size={14} /> : <Copy size={14} />}{copied === "bk" ? "Copied" : "Copy"}</button>
+            <button type="button" onClick={() => copy("trk", shipUrl(cur.awb, base))}>{copied === "trk" ? <Check size={14} /> : <Link2 size={14} />}{copied === "trk" ? "Copied" : "Copy link"}</button></div>
           {docBar(cur, cust?.mobile ?? "")}
           <small className="nb-fine">Find this order any time under Past bookings to print or share again.</small>
         </div>}
