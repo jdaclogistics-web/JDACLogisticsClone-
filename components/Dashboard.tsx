@@ -5,7 +5,7 @@ import { ArrowRight, Bus, Plane, TrainFront, Check, ChevronRight, ClipboardList,
 import { partner } from "@/lib/brand";
 import { allPast } from "@/lib/samples";
 import { ndrSeed } from "@/lib/desk";
-import { transporters } from "@/lib/transporters";
+import { fullName, idLine, transporters } from "@/lib/transporters";
 import PickupDesk from "./PickupDesk";
 import { FRANCHISE_MARGIN, modes } from "./QuickBook";
 
@@ -27,11 +27,11 @@ function TransporterIds() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
     setDone(key); setTimeout(() => setDone(""), 2000);
   };
-  const all = "JDAC Logistics · Transporter IDs for e-way bill\n" + transporters.map(([c, id]) => `${c}: ${id}`).join("\n");
+  const all = "JDAC Logistics · Transporter IDs for e-way bill\n" + transporters.map(([c, id]) => `${fullName(c)}: ${id}`).join("\n");
   return (
     <section className="db-card">
-      <header><div><h2>Transporter IDs</h2><p>For the customer's e-way bill. Tap to copy.</p></div><a className="db-link wa" href={"https://wa.me/?text=" + encodeURIComponent(all)} target="_blank" rel="noreferrer"><Send size={13} />Share all</a></header>
-      <ul className="db-tids">{transporters.map(([c, id]) => <li key={c}><button type="button" onClick={() => copy(c, id)} aria-label={`Copy ${c} transport ID ${id}`}><b>{c}</b><code>{id}</code><i>{done === c ? <Check size={13} /> : <Copy size={13} />}</i></button></li>)}</ul>
+      <header><div><h2>Transporter IDs</h2><p>For the customer's e-way bill. Tap to copy the name with its ID.</p></div><a className="db-link wa" href={"https://wa.me/?text=" + encodeURIComponent(all)} target="_blank" rel="noreferrer"><Send size={13} />Share all</a></header>
+      <ul className="db-tids">{transporters.map(([c, id]) => <li key={c}><button type="button" onClick={() => copy(c, idLine(c, id))} aria-label={`Copy ${fullName(c)} transporter ID ${id}`}><b>{fullName(c)}</b><code>{id}</code><i>{done === c ? <Check size={13} /> : <Copy size={13} />}</i></button></li>)}</ul>
     </section>
   );
 }
@@ -108,15 +108,12 @@ export default function Dashboard() {
       <div className="db-head">
         <div><small>Dashboard</small><h1>{partner.name}</h1><p>JDAC Franchise {partner.city} · {label}{cust ? " · " + cust : ""}</p></div>
         <div className="db-seg" role="group" aria-label="Period">{periods.map((x, i) => <button type="button" key={x} className={i === p ? "on" : ""} aria-pressed={i === p} onClick={() => setP(i)}>{x}</button>)}</div>
-        <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking · Check freight</Link>
-        <div className="db-filter">
-          <label className={cust ? "cu on" : "cu"}><Users size={15} /><select value={cust} onChange={(e) => setCust(e.target.value)} aria-label="Customer">
-            <option value="">All customers · {names.length} ({active} booked in this period)</option>
-            {per.map((x) => <option key={x.n} value={x.n}>{x.n} · {x.c} {x.c === 1 ? "booking" : "bookings"}</option>)}</select></label>
-          {cust && <button type="button" className="clr" onClick={() => setCust("")}>Show all customers</button>}
-          {p === 4 && <span className="dates"><label>From<input type="date" value={d1} max={d2} onChange={(e) => setD1(e.target.value)} /></label><label>To<input type="date" value={d2} min={d1} max={iso(NOW)} onChange={(e) => setD2(e.target.value)} /></label></span>}
-        </div>
+        <label className={cust ? "db-cust on" : "db-cust"} title={`${names.length} customers · ${active} booked in this period`}><Users size={15} /><select value={cust} onChange={(e) => setCust(e.target.value)} aria-label="Customer">
+          <option value="">All customers ({names.length})</option>
+          {per.map((x) => <option key={x.n} value={x.n}>{x.n} · {x.c} {x.c === 1 ? "booking" : "bookings"}</option>)}</select></label>
+        <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking</Link>
       </div>
+      {p === 4 && <div className="db-filter"><span className="dates"><label>From<input type="date" value={d1} max={d2} onChange={(e) => setD1(e.target.value)} /></label><label>To<input type="date" value={d2} min={d1} max={iso(NOW)} onChange={(e) => setD2(e.target.value)} /></label></span></div>}
       <div className="db-kpis">
         <Link href="/passbook" className="db-rev"><div><small>Booking revenue · {label}</small><b>{rupee(now.rev)}</b><i>{revD > 0 ? "+" : ""}{revD}% {versus[p]}</i></div>
           <div className="prev"><small>{["Yesterday", "Day before", "Previous 7 days", "Last month", "Period before"][p]}</small><strong>{rupee(was.rev)}</strong></div>

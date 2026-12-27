@@ -51,11 +51,11 @@ function Billing({ start }: { start: Tab }) {
         </li>; })}{!dueByCustomer.length && <li className="cu-empty">No payment is pending.</li>}</ul>
         <p className="cu-note">Bookings on "Pay after pickup" that are picked up but not paid yet. Sample data.</p></>}
 
-      {tab === "Invoices" && <><ul className="pk-list">
+      {tab === "Invoices" && <><p className="cu-note top">One invoice per customer per month, raised by JDAC for the bookings you made for that customer. The freight of each shipment is under Shipping charges.</p><ul className="pk-list">
         {bills.slice(0, more).map((b) => { const on = open === b.no; return <li key={b.no} className={on ? "on" : ""}>
           <button type="button" className="row" aria-expanded={on} onClick={() => setOpen(on ? "" : b.no)}>
             <span className="age dt"><b>{b.period.split(" ")[0]}</b><small>{b.period.split(" ")[1]}</small></span>
-            <span className="pwho"><b>{b.no} · {b.cust}</b><small>{b.orders.length} {b.orders.length === 1 ? "shipment" : "shipments"} · invoice date {b.date}</small></span>
+            <span className="pwho"><b>{b.no} · {b.cust}</b><small>{b.orders.length} {b.orders.length === 1 ? "shipment" : "shipments"} · {b.date.startsWith("Open") ? "month running, invoice comes on the 1st" : "invoice dated " + b.date}</small></span>
             <span className="day"><b>{rupee(b.total)}</b>incl. GST {rupee(b.gst)}</span>
             <i className={"st " + (b.state === "Paid" ? "ok" : b.state === "Unpaid" ? "bad" : "info")}>{b.state}</i><ChevronDown size={16} className="chev" />
           </button>

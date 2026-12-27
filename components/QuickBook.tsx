@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
-import { transporterId, transporters } from "@/lib/transporters";
+import { fullName, idLine, transporterId, transporters } from "@/lib/transporters";
 import Modal from "./Modal";
 import { lookupPin } from "@/lib/pin";
 import { readCard } from "@/lib/card";
@@ -541,7 +541,7 @@ export default function QuickBook() {
           <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from your transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>
             {ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
             {chosen && !done ? <button type="button" className="nb-quote" onClick={() => { setPick(""); setStage(""); }}>Change transporter</button> : <Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} />}</div>
-          {ready && qSent && <div className="nb-markup lock" role="status"><Lock size={14} /><span>Quotation sent {qSent.via === "copied" ? "(copied)" : "by " + qSent.via} at {qSent.at} · price fixed{markup ? ` with markup ${markup > 0 ? "+" : ""}${markup}%` : ""}</span><button type="button" className="reset" onClick={() => setQSent(null)}>Change price</button></div>}
+          {ready && qSent && <div className="nb-qlock" role="status"><Lock size={15} /><span>Quotation sent {qSent.via === "copied" ? "(copied)" : "by " + qSent.via} at {qSent.at} · price fixed{markup ? ` with markup ${markup > 0 ? "+" : ""}${markup}%` : ""}</span><button type="button" onClick={() => setQSent(null)}>Change price</button></div>}
           {ready && !qSent && <div className={markup ? "nb-markup on" : "nb-markup"} role="group" aria-label="Your markup">
               <span>Your markup</span>
               <button type="button" aria-label="Lower markup" disabled={markup <= MARKUP_MIN} onClick={() => setMarkup(markup - 1)}><Minus size={14} /></button>
@@ -607,7 +607,7 @@ export default function QuickBook() {
               <div className={value > EWAY_ABOVE ? "wide nb-eway must" : "wide nb-eway"}><span>E-way bill{value > EWAY_ABOVE && <em>Required · invoice above {rupee(EWAY_ABOVE)} · can be added later</em>}<Seg v={ewayLater ? "At pickup" : "Now"} opts={["Now", "At pickup"]} on={(o) => setEwayLater(o === "At pickup")} /></span>
                 {ewayLater ? <small>{value > EWAY_ABOVE ? "E-way bill is required for this invoice. You can book now and add the number afterwards, before the pickup." : "The customer gives the e-way bill number at pickup."}</small> : <input value={f.eway} onChange={set("eway")} inputMode="numeric" placeholder="E-way bill number" aria-label="E-way bill number" />}</div>
               <div className="wide nb-tid"><small>Transporter ID for the e-way bill · {chosen.name}</small>
-                {tid ? <><code>{chosen.name} · {tid}</code><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\n*${chosen.name}*\nTransporter ID: *${tid}*`)} target="_blank" rel="noreferrer" title={cust ? `Opens WhatsApp to ${cust.name} · ${cust.mobile}` : "Opens WhatsApp"}><MessageCircle size={13} />WhatsApp{cust ? " " + cust.mobile : ""}</a><button type="button" onClick={() => copy("tid", `${chosen.name} · Transporter ID: ${tid}`)}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button></> : <b>ID not added for this transporter yet</b>}</div>
+                {tid ? <><code>{fullName(chosen.name)} · {tid}</code><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\nTransporter: *${fullName(chosen.name)}*\nTransporter ID: *${tid}*`)} target="_blank" rel="noreferrer" title={cust ? `Opens WhatsApp to ${cust.name} · ${cust.mobile}` : "Opens WhatsApp"}><MessageCircle size={13} />WhatsApp</a><button type="button" onClick={() => copy("tid", idLine(chosen.name, tid))}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button></> : <b>ID not added for this transporter yet</b>}</div>
               {svc.cod && <label className="wide">COD amount to collect (₹)<input value={f.cod} onChange={set("cod")} inputMode="numeric" placeholder="Paid to the customer's bank" /></label>}
               <div className="wide nb-items">
                 <div className="head"><b>Products <i>{items.filter((x) => x.name.trim()).length}</i></b><small>{items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs{priced ? ` · ${rupee(sumItems(items))}` : ""}</small></div>
@@ -648,20 +648,26 @@ export default function QuickBook() {
             <ul>{transporters.filter(([n]) => n.toLowerCase().includes(idQ.trim().toLowerCase())).map(([n, id]) => <li key={n} className={n === chosen?.name ? "on" : ""}><b>{n}</b><code>{id}</code><button type="button" onClick={() => copy("id" + n, id)}>{copied === "id" + n ? "Copied" : "Copy"}</button></li>)}</ul></div>
         </Modal>}
         {chosen && !done && stage && <div className="nb-paystep" ref={payRef}>
-          <div className="nb-bhead"><b>{pay === "prepaid" ? "Collect payment" : "Confirm booking"} · {rupee(chosen.total)}</b><small>{cust?.name} · {chosen.name} · {route}</small></div>
-          {/* The payment step follows the freight mode chosen in Services: To pay, Pay after pickup, or Prepaid. */}
-          {pay === "topay" && <div className="nb-payopt main"><div><b>To pay · the receiver pays at delivery</b><small>Nothing to collect from the customer now.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To pay at delivery")}>Book shipment</button></p></div>}
-          {pay === "later" && <>
-            <div className="nb-payopt main"><div><b>Pay after pickup · {rupee(chosen.total)}</b><small>The customer pays after the goods are picked up. Nothing to collect now.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To collect after pickup")}>Book shipment</button></p></div>
-            <div className="nb-payopt offer"><div><b>Customer pays now? {PREPAID_DISCOUNT * 100}% off</b><small>{rupee(chosen.pre)} instead of {rupee(chosen.total)} · saves {rupee(chosen.total - chosen.pre)} · by payment link or at your counter</small></div><p><button type="button" onClick={() => { setPay("prepaid"); setStage("pay"); }}>Switch to prepaid</button></p></div>
-          </>}
+          <div className="nb-bhead"><b>Confirm booking</b><small>Check the details, choose how the customer pays, then book.</small></div>
+          <dl className="nb-sum">
+            <div><dt>Customer</dt><dd>{cust?.name}</dd></div>
+            <div><dt>Transporter</dt><dd>{fullName(chosen.name)}</dd></div>
+            <div><dt>Route</dt><dd>{route}</dd></div>
+            <div><dt>Shipment</dt><dd>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</dd></div>
+            <div className="amt"><dt>Amount · GST included</dt><dd>{rupee(chosen.total)}</dd></div>
+          </dl>
+          {/* The payment step follows the freight mode: Pay after pickup, Prepaid or To pay. It can be changed here. */}
+          <div className="nb-paymode" role="group" aria-label="How the customer pays">
+            {([["later", "Pay after pickup", "Customer pays once picked up"], ["prepaid", "Prepaid", `${PREPAID_DISCOUNT * 100}% off · pays now`], ["topay", "To pay", "Receiver pays at delivery"]] as const).map(([k, l, d]) => <button type="button" key={k} className={pay === k ? "on" : ""} aria-pressed={pay === k} onClick={() => { setPay(k); setStage("pay"); }}><b>{l}</b><small>{d}</small></button>)}
+          </div>
+          {pay === "topay" && <div className="nb-payopt go"><div><b>Nothing to collect now</b><small>The receiver pays {rupee(chosen.total)} to the transporter at delivery.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To pay at delivery")}>Book shipment</button></p></div>}
+          {pay === "later" && <div className="nb-payopt go"><div><b>Nothing to collect now</b><small>{rupee(chosen.total)} shows under Pending payments after pickup, with a payment link to send. Paying now instead saves {rupee(chosen.total - chosen.pre)}.</small></div><p><button type="button" className="nb-orange" onClick={() => finish("To collect after pickup")}>Book shipment</button></p></div>}
           {pay === "prepaid" && <>
             <div className="nb-payopt"><div><b>Send payment link · {rupee(chosen.total)}</b><small>{stage === "sent" ? "Link sent · waiting for the customer to pay" : `Prepaid ${PREPAID_DISCOUNT * 100}% discount applied · card, UPI, net banking`}</small></div>
               <p><a className="nbwa" href={wa(payText)} target="_blank" rel="noreferrer" onClick={() => setStage("sent")}>WhatsApp</a><button type="button" onClick={() => { setMailBox({ subject: "JDAC payment request", body: plain(payText), src: payText }); setStage("sent"); }}>Email</button><button type="button" onClick={() => { copy("p", payText); setStage("sent"); }}>{copied === "p" ? "Copied ✓" : "Copy message"}</button>
                 {stage === "sent" && <button type="button" className="ok" onClick={() => finish("Paid online · Razorpay")}>Mark as paid</button>}</p></div>
             <div className={short > 0 ? "nb-payopt lowbal" : "nb-payopt"}><div><b>Received at the counter</b><small>{short > 0 ? `Operational wallet has ${money(s.op)}. It is short by ${money(short)} for this booking.` : `${rupee(chosen.due)} (JDAC price, before your markup) is deducted from your operational wallet · balance ${money(s.op)}`}</small></div>
               <p>{short > 0 ? <button type="button" className="ok" onClick={() => { const add = Math.ceil(short / 100) * 100; s.topUp(add); s.say(`${rupee(add)} added to the operational wallet (sample recharge).`); }}>Recharge {rupee(Math.ceil(short / 100) * 100)}</button> : null}<button type="button" disabled={short > 0} onClick={() => finish("Paid · cash at counter", true)}>Cash</button><button type="button" disabled={short > 0} onClick={() => finish("Paid · UPI at counter", true)}>UPI</button></p></div>
-            <div className="nb-payopt offer"><div><b>Customer will pay after pickup instead</b><small>The {PREPAID_DISCOUNT * 100}% prepaid discount is removed.</small></div><p><button type="button" onClick={() => { setPay("later"); setStage("pay"); }}>Switch to pay after pickup</button></p></div>
           </>}
           <small className="nb-fine">Cash or UPI taken at the counter is deducted from your operational wallet. Sample: the Razorpay link and the wallet recharge are placeholders until billing is connected.</small>
         </div>}

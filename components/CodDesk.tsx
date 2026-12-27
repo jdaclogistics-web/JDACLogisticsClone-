@@ -24,7 +24,7 @@ export default function CodDesk() {
           <button type="button" className="row" aria-expanded={on} onClick={() => setOpen(on ? "" : x.c.company)}>
             <span className="who"><b>{x.c.company}</b><small>{x.c.contact} · {x.c.mobile} · {x.rows.length} COD shipment{x.rows.length > 1 ? "s" : ""}</small></span>
             <span className="num"><b>{rupee(x.collected)}</b><small>collected</small></span><span className="num"><b>{rupee(x.paid)}</b><small>paid</small></span>
-            <span className={"num due" + (x.due ? "" : " nil")}><b>{rupee(x.due)}</b><small>{x.due ? `due · oldest ${x.oldest} days` : "nothing due"}</small></span>
+            <span className={"num due" + (x.due ? "" : " nil")}><b>{rupee(x.due)}</b><small>{x.due ? (x.oldest >= 7 ? `due · ${x.oldest} days old · payout late` : `due · next payout in ${7 - x.oldest} ${7 - x.oldest === 1 ? "day" : "days"}`) : "nothing due"}</small></span>
             <i className={"tag " + (x.overdue ? "bad" : x.due ? "wait" : "ok")}>{x.overdue ? <TriangleAlert size={12} /> : x.due ? <Clock size={12} /> : <CircleCheck size={12} />}{x.overdue ? "Overdue" : x.due ? "Due" : "Paid"}</i><ChevronDown size={16} className="chev" />
           </button>
           {on && <div className="cd-one">
