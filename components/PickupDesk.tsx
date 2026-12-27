@@ -17,6 +17,8 @@ const seed: Pick[] = [
   { no: "#00645", s: 3, from: "Surat", to: "Jaipur", kg: 75, boxes: 3, mode: "Surface", age: 2, day: "Today", eway: "" },
   { no: "#00641", s: 7, from: "Ahmedabad", to: "Indore", kg: 32, boxes: 2, mode: "Bus", age: 3, day: "Today", eway: "1904 6632 1187" },
   { no: "#00633", s: 8, from: "New Delhi", to: "Kochi", kg: 410, boxes: 14, mode: "Surface", age: 5, day: "Today", eway: "" },
+  { no: "#00649", s: 2, from: "Mumbai", to: "Pune", kg: 28, boxes: 2, mode: "Surface", age: 0, day: "Today", eway: "4471 0092 6610", done: true },
+  { no: "#00648", s: 6, from: "Jaipur", to: "Ahmedabad", kg: 64, boxes: 3, mode: "Surface", age: 0, day: "Today", eway: "5120 3381 7745", done: true },
   { no: "#00619", s: 4, from: "Indore", to: "Bengaluru", kg: 60, boxes: 4, mode: "Surface", age: 9, day: "Today", eway: "2207 9914 3350" },
 ];
 const BOOKED_YESTERDAY = 5, PICKED_YESTERDAY = 4;

@@ -14,7 +14,7 @@ export const slugs = [...nav.flatMap((g) => g.items.map((i) => i[0])), ...Object
 // Text shown in the top bar for each screen.
 const P = "JDAC Logistics · Seller Panel · ";
 export const titles: Record<string, string> = {
-  "": "Dashboard", "all-orders": "Order", "create-order": "ADMIN PANEL", "bulk-orders": P + "Pickup Requests", "bulk-pickup": P + "Pickup Requests", "bulk-pickup-requests": "Bulk Pickup",
+  "": "Dashboard", "all-orders": "Order", "create-order": "New Booking", "bulk-orders": P + "Pickup Requests", "bulk-pickup": P + "Pickup Requests", "bulk-pickup-requests": "Bulk Pickup",
   "ndr-orders": "NDR Management", "weight-discrepancies": "Weight Discrepancies", "pickup-requests": "", "onboard-contacts": P + "Customer Contacts",
   withdrawals: "Franchise Withdrawal", "onboarding-settings": "Bank Details", "cod-remittance": "Remittance", "cod-payout": "COD Payout",
   "customer-list": "Recipient/Customer", warehouse: "Warehouse", "freight-calculator": "Shipping Rate Calculator", "pending-customer": "Client", "approved-customer": "Client",

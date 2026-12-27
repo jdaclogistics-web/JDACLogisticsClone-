@@ -1,49 +1,70 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Building2, CircleCheck, CirclePlus, Package, TrainFront, TriangleAlert, Truck, UserPlus, Plane, Bus, Calculator } from "lucide-react";
+import { ArrowRight, Calculator, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck } from "lucide-react";
 import { partner } from "@/lib/brand";
-import { Purse } from "./Shell";
-import QuickBook from "./QuickBook";
+import { cities } from "@/lib/data";
+import { Unit, volumetric } from "@/lib/rates";
 import PickupDesk from "./PickupDesk";
+import { carriers, modes } from "./QuickBook";
 
+// The dashboard only reports: numbers for the chosen period, pickups, follow-ups and a quick rate check.
+// Booking lives on its own page, opened with the New booking button. All figures are samples until the API is connected.
+const periods = ["Today", "Yesterday", "This week", "This month"], versus = ["vs yesterday", "vs day before", "vs last week", "vs last month"];
 const kpis = [
-  { n: 0, label: "Today's Orders", icon: Package, tone: "blue", delta: "+0%" }, { n: 0, label: "In Transit", icon: Truck, tone: "amber", delta: "+0%" },
-  { n: 0, label: "Delivered (7D)", icon: CircleCheck, tone: "green", delta: "+0%" }, { n: 1, label: "NDR Pending", icon: TriangleAlert, tone: "red", delta: "+0" },
+  { label: "Booked", icon: Package, tone: "blue", n: [5, 5, 31, 128], d: [0, 25, 12, 9], to: "/all-orders" },
+  { label: "Picked up", icon: PackageCheck, tone: "green", n: [2, 4, 27, 119], d: [-50, 33, 8, 11], to: "/pickup-requests" },
+  { label: "In transit", icon: Truck, tone: "amber", n: [9, 8, 14, 22], d: [13, 0, 17, 5], to: "/all-orders" },
+  { label: "Delivered", icon: CircleCheck, tone: "green", n: [4, 6, 21, 97], d: [-33, 20, 5, 14], to: "/all-orders" },
+  { label: "NDR", icon: TriangleAlert, tone: "red", n: [1, 0, 2, 5], d: [0, 0, 0, -17], to: "/ndr-orders", bad: true },
+  { label: "You earned", icon: IndianRupee, tone: "blue", n: [1840, 1420, 9860, 41200], d: [30, 4, 15, 12], to: "/passbook", money: true },
 ];
-const slides = [
-  { icon: Plane, title: "Air Cargo • Express", text: "Next-day delivery between 20 airports", cta: "Book Air", to: "/all-orders" },
-  { icon: Bus, title: "Bus Cargo • Same Day", text: "Intercity parcels on overnight buses", cta: "Book Bus", to: "/all-orders" },
-  { icon: TrainFront, title: "Train Cargo • New", text: "Now available across 12 metros", cta: "Book Train", to: "/all-orders" },
-  { icon: Calculator, title: "Freight Calculator", text: "Compare every carrier before you book", cta: "Check Rates", to: "/freight-calculator" },
-];
-const ranges = ["Today", "This Week", "This Month", "This Year"];
-const journey: [string, string, number[]][] = [["Booked", "booked", [11, 14, 31, 40]], ["Manifest", "manifest", [1, 2, 6, 9]], ["Transit", "transit", [0, 1, 3, 4]], ["Out Del.", "outdel", [0, 0, 1, 2]], ["Delivered", "delivered", [4, 6, 9, 21]]];
-const quick = [{ label: "Full Order Form", icon: CirclePlus, to: "/create-order", main: true }, { label: "Pickups", icon: Truck, to: "/pickup-requests" }, { label: "Workspace", icon: Building2, to: "/warehouse" }, { label: "Onboard", icon: UserPlus, to: "/onboard-contacts" }];
+const journey: [string, string, number[]][] = [["Booked", "#23408e", [5, 5, 31, 128]], ["Manifested", "#3b82f6", [3, 5, 29, 124]], ["In transit", "#f05a25", [9, 8, 14, 22]], ["Out for delivery", "#d97706", [2, 3, 6, 9]], ["Delivered", "#0b7a55", [4, 6, 21, 97]]];
+const rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+
+function RateCheck() {
+  const [f, setF] = useState({ from: "411001", to: "400001", kg: "100", q: "5", l: "", b: "", h: "" }), [unit, setUnit] = useState<Unit>("CM");
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const a = cities.find((c) => c.pin === f.from), b = cities.find((c) => c.pin === f.to), boxes = Math.max(1, +f.q || 1);
+  const vol = Math.round(volumetric([{ l: +f.l || 0, w: +f.b || 0, h: +f.h || 0, q: boxes }], unit) * 100) / 100, bill = Math.max(+f.kg || 0, vol);
+  const zone = a && b ? (a.city === b.city ? 0 : a.state === b.state ? 1 : 2) : 2;
+  const all = a && b && bill > 0 ? carriers.filter((c) => c.mode !== "courier" || boxes === 1).map((c) => ({ ...c, total: Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), eta: c.days[zone] })).sort((x, y) => x.total - y.total) : [];
+  return (
+    <section className="db-card db-rate">
+      <header><div><h2>Rate and volumetric check</h2><p>Quick answer for a caller. Open New booking to book it.</p></div><Link href="/freight-calculator" className="db-link">Full calculator <ArrowRight size={13} /></Link></header>
+      <div className="grid">
+        <label>Pickup<select value={f.from} onChange={set("from")}>{cities.map((c) => <option key={c.pin} value={c.pin}>{c.city} · {c.pin}</option>)}</select></label>
+        <label>Delivery<select value={f.to} onChange={set("to")}>{cities.map((c) => <option key={c.pin} value={c.pin}>{c.city} · {c.pin}</option>)}</select></label>
+        <label>Weight (kg)<input value={f.kg} onChange={set("kg")} inputMode="decimal" /></label>
+        <label>Boxes<input value={f.q} onChange={set("q")} inputMode="numeric" /></label>
+        <div className="dims"><span>Box size<span className="units" role="group" aria-label="Unit">{(["CM", "IN", "FT"] as Unit[]).map((u) => <button type="button" key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => setUnit(u)}>{u}</button>)}</span></span>
+          <div><input value={f.l} onChange={set("l")} inputMode="decimal" placeholder="L" aria-label="Length" /><i>×</i><input value={f.b} onChange={set("b")} inputMode="decimal" placeholder="B" aria-label="Breadth" /><i>×</i><input value={f.h} onChange={set("h")} inputMode="decimal" placeholder="H" aria-label="Height" /></div></div>
+        <div className="db-wts"><span><small>Actual</small><b>{+f.kg || 0} kg</b></span><span><small>Volumetric</small><b>{vol > 0 ? vol + " kg" : "—"}</b></span><span className="hot"><small>You pay for</small><b>{bill} kg</b></span></div>
+      </div>
+      <ul>{all.slice(0, 3).map((r, i) => { const m = modes.find((x) => x.id === r.mode)!; return <li key={r.id} style={{ borderLeftColor: m.color }}><m.icon size={16} style={{ color: m.color }} aria-hidden="true" /><span><b>{r.name}{i === 0 && <em>Cheapest</em>}</b><small>{m.label} · {r.eta}</small></span><strong>{rupee(r.total)}<small>₹{(r.total / bill).toFixed(2)}/kg · GST incl.</small></strong></li>; })}
+        {!all.length && <li className="none">Enter the weight to see prices.</li>}</ul>
+      {all.length > 0 && <Link className="db-book" href={`/create-order?from=${f.from}&to=${f.to}&kg=${Math.round(+f.kg || bill)}&boxes=${boxes}${vol > 0 ? `&l=${f.l}&b=${f.b}&h=${f.h}&u=${unit}` : ""}`}>See all {all.length} prices and book <ArrowRight size={15} /></Link>}
+    </section>
+  );
+}
 
 export default function Dashboard() {
-  const [slide, setSlide] = useState(2), [range, setRange] = useState(0), S = slides[slide];
+  const [p, setP] = useState(0), top = Math.max(...journey.map((j) => j[2][p]), 1);
   return (
-    <div className="dash">
-      <div className="welcome slim">
-        <div><small>Welcome Back</small><h1>{partner.name}</h1><p>Franchise Partner · GST verified · Active status · Dual Wallet</p></div>
-        <Purse big />
+    <div className="db">
+      <div className="db-head">
+        <div><small>Dashboard</small><h1>{partner.name}</h1><p>JDAC Franchise {partner.city} · {periods[p]}</p></div>
+        <div className="db-seg" role="group" aria-label="Period">{periods.map((x, i) => <button type="button" key={x} className={i === p ? "on" : ""} aria-pressed={i === p} onClick={() => setP(i)}>{x}</button>)}</div>
+        <Link href="/freight-calculator" className="db-ghost"><Calculator size={16} />Freight calculator</Link>
+        <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking</Link>
       </div>
-      <QuickBook />
+      <div className="db-kpis">{kpis.map((k) => { const d = k.d[p], good = k.bad ? d <= 0 : d >= 0; return <Link href={k.to} key={k.label} className="db-kpi"><span className={"ico " + k.tone}><k.icon size={17} /></span><b>{k.money ? rupee(k.n[p]) : k.n[p]}</b><small>{k.label}</small><i className={d === 0 ? "" : good ? "up" : "down"}>{d === 0 ? "No change" : `${d > 0 ? "+" : ""}${d}%`} {versus[p]}</i></Link>; })}</div>
       <PickupDesk />
-      <div className="kpis">{kpis.map((k) => <div key={k.label} className="kpi"><span className={"ico " + k.tone}><k.icon size={19} /></span><i className={k.tone === "red" ? "bad" : ""}>{k.delta}</i><b>{k.n}</b><small>{k.label}</small></div>)}</div>
-      <div className="promo"><S.icon size={58} strokeWidth={1.6} /><div><b>{S.title}</b><p>{S.text}</p></div><Link href={S.to} className="cta">{S.cta}</Link>
-        <div className="dots">{slides.map((x, i) => <button key={x.title} aria-label={x.title} className={i === slide ? "on" : ""} onClick={() => setSlide(i)} />)}</div></div>
-      <div className="lower">
-        <section className="card">
-          <div className="matrix-head"><div><h2>Live Journey Matrix</h2><p>Real-time volume across stages</p></div>
-            <div className="segs">{ranges.map((r, i) => <button key={r} className={i === range ? "on" : ""} onClick={() => setRange(i)}>{r}</button>)}</div>
-            <Link href="/all-orders" className="viewall">View all <ArrowRight size={14} /></Link></div>
-          <div className="journey">{journey.map(([l, c, v]) => <Link href="/all-orders" key={l} className={c}><b>{v[range]}</b><small>{l}</small></Link>)}</div>
-        </section>
-        <section className="card">
-          <h2 className="caps">Quick Actions</h2><p className="mute">Common operations</p>
-          <div className="quick">{quick.map((q) => <Link key={q.label} href={q.to} className={q.main ? "primary" : ""}><q.icon size={22} />{q.label}</Link>)}</div>
+      <div className="db-two">
+        <RateCheck />
+        <section className="db-card">
+          <header><div><h2>Shipment journey</h2><p>Where {periods[p].toLowerCase()}'s shipments stand</p></div><Link href="/all-orders" className="db-link">All orders <ArrowRight size={13} /></Link></header>
+          <ul className="db-journey">{journey.map(([l, c, v]) => <li key={l}><span>{l}</span><div><i style={{ width: Math.max(4, (v[p] / top) * 100) + "%", background: c }} /></div><b>{v[p]}</b></li>)}</ul>
         </section>
       </div>
     </div>
