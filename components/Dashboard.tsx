@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Building2, CircleCheck, CirclePlus, Package, TrainFront, TriangleAlert, Truck, UserPlus, Plane, Bus, Calculator } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { Purse } from "./Shell";
+import QuickBook from "./QuickBook";
 
 const kpis = [
   { n: 0, label: "Today's Orders", icon: Package, tone: "blue", delta: "+0%" }, { n: 0, label: "In Transit", icon: Truck, tone: "amber", delta: "+0%" },
@@ -17,17 +18,17 @@ const slides = [
 ];
 const ranges = ["Today", "This Week", "This Month", "This Year"];
 const journey: [string, string, number[]][] = [["Booked", "booked", [11, 14, 31, 40]], ["Manifest", "manifest", [1, 2, 6, 9]], ["Transit", "transit", [0, 1, 3, 4]], ["Out Del.", "outdel", [0, 0, 1, 2]], ["Delivered", "delivered", [4, 6, 9, 21]]];
-const quick = [{ label: "New Order", icon: CirclePlus, to: "/create-order", main: true }, { label: "Pickups", icon: Truck, to: "/pickup-requests" }, { label: "Workspace", icon: Building2, to: "/warehouse" }, { label: "Onboard", icon: UserPlus, to: "/onboard-contacts" }];
+const quick = [{ label: "Full Order Form", icon: CirclePlus, to: "/create-order", main: true }, { label: "Pickups", icon: Truck, to: "/pickup-requests" }, { label: "Workspace", icon: Building2, to: "/warehouse" }, { label: "Onboard", icon: UserPlus, to: "/onboard-contacts" }];
 
 export default function Dashboard() {
   const [slide, setSlide] = useState(2), [range, setRange] = useState(0), S = slides[slide];
   return (
     <div className="dash">
-      <div className="welcome">
-        <div><small>Welcome Back</small><h1>{partner.name}</h1><p>Franchise Partner · GST verified · Active status</p></div>
+      <div className="welcome slim">
+        <div><small>Welcome Back</small><h1>{partner.name}</h1><p>Franchise Partner · GST verified · Active status · Dual Wallet</p></div>
         <Purse big />
       </div>
-      <div className="mode"><span className="ico"><Building2 size={22} /></span><div><b>Franchise Partner Mode <em>Dual Wallet</em></b><p>Onboard sellers • Operational + Earnings wallet • Manage territory</p></div></div>
+      <QuickBook />
       <div className="kpis">{kpis.map((k) => <div key={k.label} className="kpi"><span className={"ico " + k.tone}><k.icon size={19} /></span><i className={k.tone === "red" ? "bad" : ""}>{k.delta}</i><b>{k.n}</b><small>{k.label}</small></div>)}</div>
       <div className="promo"><S.icon size={58} strokeWidth={1.6} /><div><b>{S.title}</b><p>{S.text}</p></div><Link href={S.to} className="cta">{S.cta}</Link>
         <div className="dots">{slides.map((x, i) => <button key={x.title} aria-label={x.title} className={i === slide ? "on" : ""} onClick={() => setSlide(i)} />)}</div></div>
