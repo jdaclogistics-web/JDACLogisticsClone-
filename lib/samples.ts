@@ -13,7 +13,7 @@ const firms = ["Shree Ganesh Traders", "Mehta Hardware", "Lotus Kitchen Mart", "
   "Classic Footwear", "Jai Hind Tools", "Nilgiri Tea Depot", "Sapphire Boutique", "Metro Print Hub", "Orchid Florist", "Yash Enterprises", "Krishna Textiles", "Coral Pet Supplies", "Apex Lab Supplies", "Vandana Toys", "Zenith Packaging"];
 const streets = ["Market Road", "Station Road", "MG Road", "Ring Road", "Industrial Estate", "Gandhi Chowk", "Link Road", "Temple Street", "College Road", "Bus Stand Road", "Old Town", "Main Bazaar"];
 const kinds = ["Godown", "Branch office", "Factory"];
-const carriers: [string, string, number][] = [["Rail Parcel", "Rail", 14], ["ACPL", "Surface", 15.09], ["TCI Freight", "Surface", 15.4], ["Gati", "Surface", 15.71], ["VRL Logistics", "Surface", 16.1], ["Delhivery", "Surface", 16.6], ["Safexpress", "Surface", 17.2], ["Bus Cargo", "Bus", 18.5]];
+const carriers: [string, string, number][] = [["Ekart LTL", "Surface", 14.6], ["DP World", "Surface", 14.9], ["Delhivery", "Surface", 15.4], ["Gati", "Surface", 15.71], ["XB", "Surface", 16.1], ["TCI Express", "Surface", 16.6], ["Movin", "Surface", 17.4], ["Bluedart", "Air", 85]];
 const weights = [18, 25, 40, 50, 60, 75, 100, 120, 150, 240, 410];
 // How many old shipments each sample customer has, in the order of the sellers list. Kept uneven on purpose: 0, 1, a few, and a lot.
 const COUNTS = [38, 26, 3, 0, 22, 7, 1, 0, 9, 5, 12];

@@ -25,8 +25,10 @@ const ADDR_MAX = 50;
 type Row = { l: string; b: string; h: string; q: number };
 type Unit = "CM" | "IN" | "FT";
 const DRAFT = "jdac-booking-draft";
+const noCard = { name: "", address: "", address2: "", pin: "", city: "" };
 const noAddr: Addr = { name: "", phone: "", address: "", pin: "", city: "" };
 const blank = { invNo: "", ord: "", value: "", eway: "", cod: "" };
+type Shipper = { name: string; mobile: string; email: string; gst: string; addr: CardAddr; like: string[] } | null;
 type CardAddr = { name: string; address: string; address2: string; pin: string; city: string } | null;
 type Item = { name: string; qty: string; hsn: string; rate: string };
 const sumItems = (list: Item[]) => list.reduce((n, x) => n + (+x.qty || 0) * (+x.rate || 0), 0);
@@ -52,21 +54,22 @@ export const modes = [
   { id: "air", name: "Smart Air", label: "Air", icon: Plane, color: "#0284C7", kg: 85, rank: 1, days: ["Same day", "Next day", "1–2 days"], badge: "Express", door: [true, true] },
 ];
 
-// Transporters shown to the franchise, as on the Compare Transporters page. Names are JDAC partners listed on that page.
-// Per-kg rates are samples: the first five follow that page's Delhi → Mumbai prices, the rest are placeholders until the rate API is connected.
+// Transporters shown to the franchise: for now only the ten that have a Transporter ID on file (lib/transporters.ts), so every choice has its ID.
+// Per-kg rates, door pickup / delivery and days are samples until the rate API is connected.
 export const carriers = [
-  { id: "railparcel", name: "Rail Parcel", mode: "rail", badge: "Indian Railways parcel", star: false, kg: 14.0, rank: 6, days: ["2–3 days", "3–5 days", "4–7 days"], door: [false, false] },
-  { id: "regional", name: "Regional Partner", mode: "surface", badge: "Regional specialist", star: false, kg: 14.78, rank: 6, days: ["1–2 days", "3–5 days", "4–7 days"], door: [false, true] },
-  { id: "acpl", name: "ACPL", mode: "surface", badge: "Regional specialist", star: false, kg: 15.09, rank: 7, days: ["1–2 days", "3–5 days", "5–7 days"], door: [true, false] },
-  { id: "tci", name: "TCI Freight", mode: "surface", badge: "National brand", star: true, kg: 15.4, rank: 8, days: ["2–3 days", "4–6 days", "5–8 days"], door: [true, true] },
+  { id: "ekart", name: "Ekart LTL", mode: "surface", badge: "National brand", star: true, kg: 14.6, rank: 6, days: ["1–2 days", "3–5 days", "5–7 days"], door: [true, true] },
+  { id: "dpworld", name: "DP World", mode: "surface", badge: "Direct contract", star: true, kg: 14.9, rank: 6, days: ["1–2 days", "3–5 days", "4–7 days"], door: [false, true] },
+  { id: "delhivery", name: "Delhivery", mode: "surface", badge: "National brand", star: true, kg: 15.4, rank: 5, days: ["1–2 days", "3–4 days", "4–6 days"], door: [true, true] },
   { id: "gati", name: "Gati", mode: "surface", badge: "National brand", star: true, kg: 15.71, rank: 7, days: ["1–2 days", "3–5 days", "5–7 days"], door: [true, true] },
-  { id: "vrl", name: "VRL Logistics", mode: "surface", badge: "Regional specialist", star: false, kg: 16.1, rank: 5, days: ["1–2 days", "3–4 days", "4–6 days"], door: [true, true] },
-  { id: "delhivery", name: "Delhivery", mode: "surface", badge: "National brand", star: true, kg: 16.6, rank: 5, days: ["1–2 days", "3–4 days", "4–6 days"], door: [true, true] },
-  { id: "safexpress", name: "Safexpress", mode: "surface", badge: "National brand", star: true, kg: 17.2, rank: 4, days: ["1–2 days", "2–4 days", "3–5 days"], door: [true, true] },
-  { id: "bus", name: "Bus Cargo", mode: "bus", badge: "Overnight bus", star: false, kg: 18.5, rank: 2, days: ["Same day", "Next day", "2–3 days"], door: [false, false] },
-  { id: "courier", name: "Courier Express", mode: "courier", badge: "Single box", star: false, kg: 22, rank: 3, days: ["1 day", "2 days", "3–4 days"], door: [true, true] },
-  { id: "air", name: "Air Cargo", mode: "air", badge: "Express", star: false, kg: 85, rank: 1, days: ["Same day", "Next day", "1–2 days"], door: [true, true] },
+  { id: "xb", name: "XB", mode: "surface", badge: "National brand", star: true, kg: 16.1, rank: 5, days: ["1–2 days", "3–4 days", "4–6 days"], door: [true, true] },
+  { id: "tciexpress", name: "TCI Express", mode: "surface", badge: "National brand", star: true, kg: 16.6, rank: 4, days: ["1–2 days", "2–4 days", "3–5 days"], door: [true, false] },
+  { id: "movin", name: "Movin", mode: "surface", badge: "Express", star: true, kg: 17.4, rank: 3, days: ["1 day", "2–3 days", "3–4 days"], door: [true, true] },
+  { id: "dtdc", name: "DTDC", mode: "courier", badge: "Single box", star: true, kg: 21, rank: 3, days: ["1 day", "2 days", "3–4 days"], door: [true, true] },
+  { id: "ecom", name: "ECOM", mode: "courier", badge: "Single box", star: false, kg: 22, rank: 3, days: ["1 day", "2 days", "3–4 days"], door: [true, true] },
+  { id: "bluedart", name: "Bluedart", mode: "air", badge: "Express", star: true, kg: 85, rank: 1, days: ["Next day", "Next day", "1–2 days"], door: [true, true] },
 ];
+// Sample: which transporters pack the goods, and which deliver above the ground floor.
+const PACKERS = ["delhivery", "gati", "movin"], FLOORS = ["delhivery", "gati", "movin", "tciexpress", "bluedart"];
 const GST = 0.18, rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 export default function QuickBook() {
@@ -79,7 +82,7 @@ export default function QuickBook() {
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101);
   const [invScan, setInvScan] = useState(-1), [inv, setInv] = useState<Invoice | null>(null), [invMore, setInvMore] = useState(false), [invShow, setInvShow] = useState<"auto" | "open" | "closed">("auto");
-  const cardFile = useRef<HTMLInputElement>(null), [scan, setScan] = useState(-1), [cardAddr, setCardAddr] = useState<CardAddr>(null), [ewayLater, setEwayLater] = useState(false);
+  const cardFile = useRef<HTMLInputElement>(null), [scan, setScan] = useState(-1), [cardAddr, setCardAddr] = useState<CardAddr>(null), [ewayLater, setEwayLater] = useState(false), [shipper, setShipper] = useState<Shipper>(null), [invMatch, setInvMatch] = useState("");
   const [adrOpen, setAdrOpen] = useState({ pk: false, dl: false }), [adrTab, setAdrTab] = useState({ pk: "", dl: "" });
   // Opened from the dashboard rate check: /create-order?from=PIN&to=PIN&kg=..&boxes=.. arrives with the route and weight filled.
   // The booking in hand is kept on this device, so leaving the page (to copy a transporter ID, check an order…) and coming back loses nothing.
@@ -92,7 +95,7 @@ export default function QuickBook() {
         if (d.sess) setSess(d.sess); if (d.morePk) setMorePk(d.morePk); if (d.moreDl) setMoreDl(d.moreDl); if (d.seq) setSeq(d.seq); if (d.stars) setStars(d.stars);
         if (d.form && !fresh) { const x = d.form;
           setCust(x.cust); setFrom(x.from); setTo(x.to); setKg(x.kg); setUnit(x.unit); setRows(x.rows); setSvc(x.svc); setPay(x.pay); setFloors(x.floors); setIns(x.ins); setMarkup(x.markup); setPick(x.pick); setF(x.f); setItems(x.items); setPk(x.pk); setDl(x.dl);
-          setFromInvoice(x.fromInvoice); setMiss(x.miss); setPend(x.pend); setInvCo(x.invCo); setInv(x.inv); setEwayLater(x.ewayLater); setStage(x.stage === "pay" ? "pay" : ""); setQsel(x.qsel ?? null); setInvOpen(!!x.fromInvoice);
+          setFromInvoice(x.fromInvoice); setMiss(x.miss); setPend(x.pend); setInvCo(x.invCo); setInv(x.inv); setEwayLater(x.ewayLater); setStage(x.stage === "pay" ? "pay" : ""); setQsel(x.qsel ?? null); setShipper(x.shipper ?? null); setInvOpen(!!x.fromInvoice);
           setKept(!!(x.cust || x.from || x.to || x.pick)); }
       }
     } catch {}
@@ -105,9 +108,9 @@ export default function QuickBook() {
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   useEffect(() => {
     if (!loaded) return;
-    const form = done ? null : { cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv: inv ? { ...inv, raw: "" } : null, ewayLater, stage, qsel };
+    const form = done ? null : { cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv: inv ? { ...inv, raw: "" } : null, ewayLater, stage, qsel, shipper };
     try { localStorage.setItem(DRAFT, JSON.stringify({ form, sess, morePk, moreDl, seq, stars })); } catch {}
-  }, [loaded, done, cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv, ewayLater, stage, qsel, sess, morePk, moreDl, seq, stars]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, done, cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv, ewayLater, stage, qsel, shipper, sess, morePk, moreDl, seq, stars]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const boxes = rows.reduce((t, r) => t + r.q, 0);
   // Carrier rate APIs accept centimetres only. Whatever unit the agent types in, send THIS list to the rate API: every side converted to cm.
@@ -121,20 +124,22 @@ export default function QuickBook() {
   if (ins === "carrier") extras.push(["Carrier insurance", Math.max(25, Math.round(value * 0.005))]);
   if (ins === "third") extras.push(["Third-party insurance", Math.max(100, Math.round(value * 0.01))]);
   if (pay === "topay") extras.push(["To-pay charge", TO_PAY_CHARGE]);
+  // Packaging and floor delivery are done by the transporter (the vendor), not by a booking-only franchise: the charge goes to the transporter and
+  // only transporters that offer the service are listed. A franchise that is also a pickup / delivery agency would appear here as a vendor later.
   const mine: [string, number][] = [];
-  if (svc.pack) mine.push([`Packaging · ₹${PACK_PER_KG}/kg`, PACK_PER_KG * bill]);
-  if (floors) mine.push([`Floor delivery · ${floors} × ₹${FLOOR_PER_KG}/kg`, FLOOR_PER_KG * bill * floors]);
+  if (svc.pack) extras.push([`Packaging by transporter · ₹${PACK_PER_KG}/kg`, PACK_PER_KG * bill]);
+  if (floors) extras.push([`Floor delivery by transporter · ${floors} × ₹${FLOOR_PER_KG}/kg`, FLOOR_PER_KG * bill * floors]);
   const fees = extras.reduce((n, x) => n + x[1], 0), own = mine.reduce((n, x) => n + x[1], 0);
-  const all = carriers.filter((c) => c.mode !== "courier" || boxes === 1).map((c) => {
+  const all = carriers.filter((c) => (c.mode !== "courier" || boxes === 1) && (!svc.pack || PACKERS.includes(c.id)) && (!floors || FLOORS.includes(c.id))).map((c) => {
     const m = modes.find((x) => x.id === c.mode)!, list = Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), up = Math.round((list * markup) / 100), off = pay === "prepaid" ? Math.round((list + up) * PREPAID_DISCOUNT) : 0, freight = list + up - off;
     const lines: [string, number][] = [["Base freight", list / (1 + GST)], ["GST 18% (included)", list - list / (1 + GST)], ...(up ? [[`Your markup ${markup > 0 ? "+" : ""}${markup}%`, up] as [string, number]] : []), ...(off ? [[`Prepaid discount ${PREPAID_DISCOUNT * 100}%`, -off] as [string, number]] : []), ...extras, ...mine];
-    return { ...c, icon: m.icon, color: m.color, label: m.label, total: freight + fees + own, earn: Math.round(list * FRANCHISE_MARGIN) + up + own, eta: c.days[zone], lines };
+    return { ...c, icon: m.icon, color: m.color, label: m.label, total: freight + fees + own, due: freight + fees - up, earn: Math.round(list * FRANCHISE_MARGIN) + up + own, eta: c.days[zone], lines };
   });
   // Transporter rating = average of the stars this franchise gave on delivered shipments (including ones rated in this session), with the count.
   const rated = [...sess, ...allPast].reduce<Record<string, [number, number]>>((m, o) => { const v = stars[o.awb] ?? o.rating; if (v) { const x = m[o.carrier] ?? [0, 0]; m[o.carrier] = [x[0] + v, x[1] + 1]; } return m; }, {});
   const sorted = [...all].sort((a, b) => (sort === "cheap" ? a.total - b.total : a.rank - b.rank)), cheapest = [...all].sort((a, b) => a.total - b.total)[0]?.id;
   const shown = sorted.filter((r) => filter === "all" || r.mode === filter), chosen = all.find((r) => r.id === pick), ready = !!from && !!to && bill > 0;
-  const route = from && to ? `${from.city} → ${to.city}` : "", short = chosen ? chosen.total - s.op : 0;
+  const route = from && to ? `${from.city} → ${to.city}` : "", short = chosen ? Math.max(0, Math.round((chosen.due - s.op) * 100) / 100) : 0;
   const matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : sellers.slice(0, 6);
   const places = q.trim() ? cities.filter((c) => c.city.toLowerCase().includes(q.trim().toLowerCase()) || c.pin.startsWith(q.trim())) : cities;
   const svcNote = [svc.cod && "COD", svc.appt && "Appointment", ins !== "owner" && `${INS[ins]} insurance`, svc.pack && "Packaging", floors > 0 && `Floor ${floors}`].filter(Boolean).concat(PAY[pay]).join(" · ");
@@ -184,10 +189,12 @@ export default function QuickBook() {
     if (!nu.name.trim() || nu.mobile.replace(/\D/g, "").length !== 10) return s.say("Enter the customer name and a 10-digit mobile number.");
     // Only who the customer is, is asked here. An address read from a visiting card is saved as the customer's pickup address; otherwise the
     // address is taken in the pickup step, where "Same as customer" fills the name and mobile.
-    const name = nu.name.trim(), mobile = nu.mobile.replace(/\D/g, "").slice(-10), town = cardAddr ? cities.find((c) => c.city === cardAddr.city) : undefined;
-    const fromCard: Addr | null = cardAddr ? { name: cardAddr.name || name, phone: mobile, address: cardAddr.address, address2: cardAddr.address2, email: nu.email.trim(), pin: cardAddr.pin || from?.pin || "", city: town?.city ?? from?.city ?? "" } : null;
-    setCust({ name, mobile, email: nu.email.trim() || undefined }); setPkNew(false); setPend({ ...pend, pk: false });
-    if (fromCard) { setMorePk([{ ...fromCard, label: name, owner: name, kind: "pickup" }, ...morePk]); setPk(fromCard); if (town && !from) setFrom({ ...town, pin: fromCard.pin || town.pin }); } else setPk({ ...noAddr, pin: from?.pin ?? "", city: from?.city ?? "" });
+    const name = nu.name.trim(), mobile = nu.mobile.replace(/\D/g, "").slice(-10), has = !!cardAddr?.address.trim();
+    const fromCard: Addr | null = has && cardAddr ? { name: cardAddr.name || name, phone: mobile, address: cardAddr.address.trim(), address2: cardAddr.address2, email: nu.email.trim(), gstin: nu.gst.trim() || undefined, pin: cardAddr.pin || from?.pin || "", city: cardAddr.city || from?.city || "" } : null;
+    setCust({ name, mobile, email: nu.email.trim() || undefined }); setPkNew(false); setShipper(null);
+    if (fromCard) { setMorePk([{ ...fromCard, label: name, owner: name, kind: "pickup" }, ...morePk.filter((o) => !sameAddr(o, fromCard))]); if (!pend.pk || !pk.address) { setPk(fromCard); setPend({ ...pend, pk: false }); } else if (sameAddr(pk, fromCard) || pk.address === fromCard.address) { setPk(fromCard); setPend({ ...pend, pk: false }); }
+      if (!from && fromCard.pin.length === 6) lookupPin(fromCard.pin, fromCard.city).then((t) => t && setFrom(t)); }
+    else if (!pend.pk) setPk({ ...noAddr, pin: from?.pin ?? "", city: from?.city ?? "" });
     setAdding(false); setNu({ name: "", mobile: "", email: "", gst: "" }); setCardAddr(null); s.say("Customer added. Their login is the mobile number.");
   };
   const anyPin = /^[1-9]\d{5}$/.test(q.trim()), [pinBusy, setPinBusy] = useState(false);
@@ -206,14 +213,17 @@ export default function QuickBook() {
         const [ta, tb] = await Promise.all([townOf(A), townOf(B)]), strip = (x: InvParty, t: City | null) => { const parts = [x.address, x.address2].filter(Boolean).join(", ").split(/\s*,\s*/).filter((q) => !t || ![t.city.toLowerCase(), t.state.toLowerCase()].includes(q.toLowerCase())); let one = "", i = 0; for (; i < parts.length; i++) { const next = one ? one + ", " + parts[i] : parts[i]; if (next.length > ADDR_MAX && one) break; one = next.slice(0, ADDR_MAX); } return [one, parts.slice(i).join(", ").slice(0, ADDR_MAX)]; };
         const asAddr = (x: InvParty, t: City | null): Addr => { const [l1, l2] = strip(x, t); return { name: x.person || x.company, phone: x.mobile, address: l1, address2: l2, email: x.email, gstin: x.gstin, pin: x.pin || t?.pin || "", city: t?.city ?? "" }; };
         const known = sellers.find((x) => (A.company && x.company.toLowerCase().replace(/[^a-z]/g, "").includes(A.company.toLowerCase().replace(/[^a-z]/g, "").slice(0, 12))) || (A.mobile && x.mobile === A.mobile));
-        const who = cust ?? (known ? { name: known.company, mobile: known.mobile } : A.company || A.mobile ? { name: A.company || "Customer from invoice", mobile: A.mobile, email: A.email || undefined } : null);
-        if (!cust && who) setCust(who);
-        const bookFor = [...morePk, ...moreDl, ...(who ? bookOf(who.name) : []), ...allBook, ...stores], key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14);
+        const who = cust ?? (known ? { name: known.company, mobile: known.mobile } : null);
+        if (!cust && known) setCust(who); setInvMatch(!cust && known ? known.company : "");
+        const words = (t: string) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4 && !/^(traders?|enterprises?|company|store|stores|india|private|limited|industries|sports|wear)$/.test(w));
+        const like = known || cust ? [] : sellers.filter((x) => words(A.company).some((w) => words(x.company).includes(w)) || (!!A.pin && x.pin === A.pin)).slice(0, 3).map((x) => x.company);
+        const bookFor = [...morePk, ...moreDl, ...(who ? bookOf(who.name) : []), ...stores], key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14);
         const place = (x: Addr, k: "pk" | "dl", setA: (a: Addr) => void, setNew: (b: boolean) => void) => {
           const hit = x.address ? bookFor.find((o) => (x.pin && o.pin === x.pin && key(o.address) === key(x.address)) || (x.phone && o.phone === x.phone && o.city === x.city)) : undefined;
           setNew(false); if (hit) { setA(hit); return false; } const some = !!(x.address || x.name || x.phone); setA(some ? x : { ...noAddr, pin: x.pin, city: x.city }); return some;
         };
-        const pA = asAddr(A, ta), dA = asAddr(B, tb), pendPk = place(pA, "pk", setPk, setPkNew), pendDl = place(dA, "dl", setDl, setDlNew);
+        const pA = asAddr(A, ta), dA = asAddr(B, tb); setShipper(!cust && !known && (A.company || A.mobile) ? { name: A.company, mobile: A.mobile, email: A.email, gst: A.gstin, addr: pA.address ? { name: A.person || A.company, address: pA.address, address2: pA.address2 ?? "", pin: pA.pin, city: pA.city } : null, like } : null);
+        const pendPk = place(pA, "pk", setPk, setPkNew), pendDl = place(dA, "dl", setDl, setDlNew);
         setPend({ pk: pendPk, dl: pendDl }); setInvCo({ pk: A.company, dl: B.company }); setAdrOpen({ pk: false, dl: false }); if (ta) setFrom(ta); if (tb) setTo(tb);
         if (v.kg) setKg(v.kg); if (v.boxes) setRows([{ l: "", b: "", h: "", q: v.boxes }]); setMiss({ kg: !v.kg, boxes: !v.boxes });
         setF({ ...blank, invNo: v.no, value: v.value || (sumItems(v.items) ? String(sumItems(v.items)) : ""), eway: v.eway }); setItems(v.items.length ? v.items : oneItem); if (v.eway) setEwayLater(false);
@@ -233,18 +243,27 @@ export default function QuickBook() {
   const stamp = () => { const d = new Date(); return String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0"); };
   const nextNo = (k: "invNo" | "ord") => `${k === "invNo" ? "INV" : "ORD"}-${stamp()}-${seq}`;
   const auto = (k: "invNo" | "ord") => { setF({ ...f, invNo: nextNo(k) }); setSeq(seq + 1); };
-  const finish = (how: string) => {
+  const finish = (how: string, counter = false) => {
+    if (counter && chosen && !s.spend(chosen.due, `${chosen.name} · ${route}`)) return s.say("Operational wallet balance is too low. Recharge it to take cash or UPI.");
     const now = Date.now(), id = "JD" + String(now).slice(-10), ord = f.invNo.trim() || nextNo("ord"), asBook = (a: Addr, kind: "pickup" | "delivery"): BookAddr => ({ ...a, label: everyBook.find((o) => sameAddr(o, a))?.label ?? a.name, owner: cust?.name ?? "", kind, uses: 1, last: dayText(now + 198e5) });
     setF({ ...f, ord, invNo: f.invNo.trim() || ord }); if (!f.invNo.trim()) setSeq(seq + 1);
     if (chosen && cust) setSess([{ no: ord, awb: id, date: dayText(now + 198e5), ts: now, cust: cust.name, mobile: cust.mobile, from: asBook(pk, "pickup"), to: asBook(dl, "delivery"), kg: bill, boxes, carrier: chosen.name, mode: chosen.label, amount: chosen.total, pay: PAY[pay], status: "Booked", days: 0, rating: 0, invNo: f.invNo, value }, ...sess]);
-    setAwb(id); setPaid(how); setStage(""); setDone(true); setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); s.say("Booking confirmed. Label, LR copy and manifest are ready to share.");
+    if (chosen) s.credit(chosen.earn, `Earning · ${ord}`);
+    setAwb(id); setPaid(counter && chosen ? `${how} · ${rupee(chosen.due)} deducted from operational wallet` : how); setStage(""); setDone(true); setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); s.say("Booking confirmed. Label, LR copy and manifest are ready to share.");
   };
   // Quotation text for WhatsApp, email or copy: the chosen transporter, or the top 3 in the current order.
   const qIds = qsel ?? (chosen ? [chosen.id] : []), quoted = sorted.filter((r) => qIds.includes(r.id));
   const qToggle = (id: string) => setQsel(qIds.includes(id) ? qIds.filter((x) => x !== id) : [...qIds, id]);
-  const quoteText = [`JDAC Logistics · Freight quotation`, cust ? `For: ${cust.name}` : "", `Route: ${from?.city} ${from?.pin} → ${to?.city} ${to?.pin}`, `Shipment: ${bill} kg · ${boxes} ${boxes === 1 ? "box" : "boxes"}`, "",
-    ...quoted.map((r, i) => `${quoted.length > 1 ? i + 1 + ". " : ""}${r.name} (${r.label}) · ${rupee(r.total)} · ${r.eta} · ${r.door[0] ? "Door pickup" : "Self drop"} › ${r.door[1] ? "Door delivery" : "Self collect"}`), "",
-    `Prices include GST.${pay === "prepaid" ? ` Prepaid ${PREPAID_DISCOUNT * 100}% discount applied.` : pay === "topay" ? " To pay: receiver pays at delivery." : " Pay after pickup."}`, `${partner.name}, JDAC Franchise ${partner.city}`].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+  const [myPhone, setMyPhone] = useState("");
+  useEffect(() => { try { setMyPhone(localStorage.getItem("jdac-contact") ?? ""); } catch {} }, []);
+  const savePhone = (v: string) => { const d = v.replace(/[^\d+ ]/g, "").slice(0, 16); setMyPhone(d); try { localStorage.setItem("jdac-contact", d); } catch {} };
+  const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const quoteText = ["*JDAC Logistics* · The Logistics Aggregator", "*Freight quotation* · " + today, "",
+    cust ? `*For:* ${cust.name}` : "", `*From:* ${from?.city}, ${from?.state} - ${from?.pin}`, `*To:* ${to?.city}, ${to?.state} - ${to?.pin}`, `*Shipment:* ${bill} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, value ? `*Invoice value:* ${rupee(value)}` : "", "",
+    quoted.length > 1 ? `*${quoted.length} options*` : "*Price*",
+    ...quoted.flatMap((r, i) => [`${quoted.length > 1 ? i + 1 + ". " : ""}*${r.name}* (${r.label})`, `   ${rupee(r.total)} incl. GST · ${r.eta}`, `   ${r.door[0] ? "Door pickup" : "Self drop"} → ${r.door[1] ? "Door delivery" : "Self collect"}`]), "",
+    "*Terms*", "• Prices include GST.", pay === "prepaid" ? `• Prepaid: ${PREPAID_DISCOUNT * 100}% discount applied.` : pay === "topay" ? "• To pay: the receiver pays at delivery." : "• Payment after pickup.", "• Final charge is on the weight checked at our warehouse.", "",
+    `To book, reply here${myPhone.trim() ? ` or call ${myPhone.trim()}` : ""}.`, `${partner.name}, JDAC Franchise ${partner.city}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
   const payLink = "https://rzp.io/l/sample-link", payText = chosen ? `JDAC Logistics · Payment request\n${chosen.name} · ${route}\nAmount: ${rupee(chosen.total)}\nPay securely: ${payLink}` : "";
   const wa = (text: string) => `https://wa.me/${cust ? "91" + cust.mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`;
   const mail = (subject: string, text: string) => `mailto:${cust?.email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
@@ -254,7 +273,7 @@ export default function QuickBook() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
     setCopied(key); setTimeout(() => setCopied(""), 2200);
   };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); setShipper(null); setAdding(false); setInvMatch(""); };
   // Products carry a rate; once any rate is entered the invoice value is the sum of quantity × rate and is no longer typed by hand.
   const invTotal = fromInvoice && !!inv?.value;
   const putItems = (next: Item[]) => { setItems(next); const t = sumItems(next); if (!invTotal && (t > 0 || sumItems(items) > 0)) setF((v) => ({ ...v, value: t > 0 ? String(t) : "" })); };
@@ -266,17 +285,19 @@ export default function QuickBook() {
   // Address book. "mine" = this customer's own pickup points and earlier receivers (plus anything saved in this session);
   // "every" = all customers' addresses and the franchise stores. Any entry can be used as a pickup or as a delivery.
   const sameAddr = (x: Addr, y: Addr) => x.address === y.address && x.phone === y.phone && x.pin === y.pin;
+  // Privacy rule: the address picker lists ONLY the selected customer's addresses saved through this franchise, plus the franchise's own stores.
+  // everyBook is used only to find the label of an address that is already selected, never to list or search other customers.
   const uniq = (o: Saved, i: number, list: Saved[]) => list.findIndex((z) => sameAddr(z, o)) === i;
   const mineBook: Saved[] = [...morePk, ...moreDl, ...(cust ? bookOf(cust.name) : [])].filter(uniq), everyBook: Saved[] = [...morePk, ...moreDl, ...allBook, ...stores].filter(uniq);
   const adrList = (k: "pk" | "dl", tab: string, c: City | null) => {
-    const want = k === "pk" ? "pickup" : "delivery", src = tab === "all" ? everyBook : tab === "cust" ? mineBook : [...mineBook, ...(k === "pk" ? stores : [])].filter((o) => !!c && o.city === c.city);
+    const want = k === "pk" ? "pickup" : "delivery", src = tab === "cust" ? mineBook : [...mineBook, ...(k === "pk" ? stores : [])].filter((o) => !!c && o.city === c.city);
     return [...src].sort((x, y) => +(y.kind === want) - +(x.kind === want) || (y.uses ?? 0) - (x.uses ?? 0));
   };
   const pkDefault = adrList("pk", "city", from).find((o) => o.kind === "pickup");
   const addr = (n: number, title: string, a: Addr, setA: (x: Addr) => void, c: City | null, isNew: boolean, setNew: (v: boolean) => void, extra: Saved[], setExtra: (x: Saved[]) => void, k: "pk" | "dl") => {
-    const counts = { city: adrList(k, "city", c).length, cust: mineBook.length, all: everyBook.length }, tab = adrTab[k] || (counts.city ? "city" : counts.cust ? "cust" : "all");
+    const counts = { city: adrList(k, "city", c).length, cust: mineBook.length }, tab = adrTab[k] === "cust" || !counts.city ? "cust" : "city";
     const query = adrQ[k].trim().toLowerCase(), hit = (o: Saved) => !query || [o.label, o.name, o.phone, o.address, o.address2 ?? "", o.city, o.pin].join(" ").toLowerCase().includes(query);
-    const list = adrList(k, tab, c).filter(hit), inAll = query && tab !== "all" ? everyBook.filter(hit).length : 0;
+    const list = adrList(k, tab, c).filter(hit);
     const active = k === "pk" ? pkBusy : !pkBusy && dlBusy, got = k === "pk" ? pkGot : dlGot, picker = active && !isNew && !pend[k], sel = got ? everyBook.find((o) => sameAddr(o, a)) : undefined;
     const use = (o: Saved) => {
       setA(o); setAdrQ({ ...adrQ, [k]: "" }); setAdrOpen({ pk: false, dl: false }); setPend({ ...pend, [k]: false }); setNew(false);
@@ -300,7 +321,7 @@ export default function QuickBook() {
       setA({ ...a, name, phone: ph || a.phone, address: l1 || a.address, address2: l2 || a.address2, pin: pn || a.pin, city: town?.city ?? a.city });
       s.say(l1 ? "Address filled from the pasted text. Check each box." : "Could not read an address from that text.");
     };
-    const tabs: [string, string, number][] = [["city", c ? `In ${c.city}` : "This city", counts.city], ["cust", "This customer", counts.cust], ["all", "All saved", counts.all]];
+    const tabs: [string, string, number][] = [["city", c ? `In ${c.city}` : "This city", counts.city], ["cust", "This customer", counts.cust]];
     return (
       <div className={"nb-adr" + (got ? " ok" : "") + (active ? " open" : "")}>
         <div className="hd"><i>{got ? <Check size={12} strokeWidth={3.5} /> : n}</i><b>{title} address</b>{c && <em>{c.city} · {a.pin || c.pin}</em>}<span className="grow" />
@@ -318,7 +339,7 @@ export default function QuickBook() {
             <button type="button" className="new" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><Plus size={15} />New address</button></div>
           <div className="tabs" role="tablist">{tabs.map(([id, label, cnt]) => <button type="button" key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setAdrTab({ ...adrTab, [k]: id })}>{label}<i>{cnt}</i></button>)}</div>
           <ul>{list.slice(0, 30).map((o) => <li key={o.label + o.address + o.pin + o.phone}><button type="button" className={got && sameAddr(o, a) ? "on" : ""} onClick={() => use(o)}><b>{o.label}{o.kind === "store" && <em>Drop at store</em>}{o.uses ? <em>Used {o.uses}× · {o.last}</em> : null}</b><small>{o.name} · {o.phone} · {[o.address, o.address2].filter(Boolean).join(", ")}, {o.city} {o.pin}</small></button></li>)}
-            {!list.length && <li className="note">{query ? `Nothing here for “${adrQ[k].trim()}”.` : tab === "city" ? `No saved address in ${c?.city ?? "this city"} yet.` : "No saved address yet."}{inAll > 0 && <button type="button" onClick={() => setAdrTab({ ...adrTab, [k]: "all" })}>See {inAll} in all saved</button>}</li>}</ul>
+            {!list.length && <li className="note">{query ? `Nothing here for “${adrQ[k].trim()}”.` : tab === "city" ? `No saved address in ${c?.city ?? "this city"} yet.` : "No saved address yet."}</li>}</ul>
           {list.length > 0 && <small className="cnt">{list.length > 30 ? `Showing 30 of ${list.length} · type to narrow` : `${list.length} address${list.length === 1 ? "" : "es"}`} · most used first</small>}
         </div>}
         {active && isNew && <div className="nb-grid form">
@@ -395,14 +416,25 @@ export default function QuickBook() {
               </div>
               <button type="button" className="nb-plus" aria-label="New walk-in customer" title="New walk-in customer" aria-expanded={adding} onClick={() => { setAdding(!adding); setListOpen(false); }}><Plus size={19} /></button>
               {cust && !adding && <button type="button" className="nb-histbtn" disabled={!past.length} onClick={() => { setView("orders"); setHq(""); setHroute(""); }}><Clock size={14} />{past.length ? `${past.length} past booking${past.length > 1 ? "s" : ""} with you · last ${past[0].date}` : "No bookings with you yet"}{past.length > 0 && <ChevronRight size={14} />}</button>}
+              {invMatch && cust?.name === invMatch && !adding && <p className="nb-match"><CircleCheck size={14} />Shipper on the invoice is your customer <b>{invMatch}</b>. Their saved pickup address is selected.</p>}
+              {shipper && !cust && !adding && <div className="nb-ship">
+                <small>Shipper on the invoice · not in your customers yet</small>
+                <b>{shipper.name || "Name not found"}</b><span>{[shipper.mobile, shipper.gst && "GSTIN " + shipper.gst, shipper.addr && [shipper.addr.address, shipper.addr.city, shipper.addr.pin].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
+                <div><button type="button" className="nb-orange" onClick={() => { setNu({ name: shipper.name, mobile: shipper.mobile, email: shipper.email, gst: shipper.gst }); setCardAddr(shipper.addr); setAdding(true); setListOpen(false); }}><Plus size={14} />Add as new customer</button>
+                  {shipper.like.map((n) => <button type="button" key={n} onClick={() => { const x = sellers.find((q) => q.company === n); if (x) { setCust({ name: x.company, mobile: x.mobile }); setShipper(null); } }}>Use {n}</button>)}
+                  <button type="button" onClick={() => setListOpen(true)}>Choose another</button></div>
+              </div>}
               {adding && <div className="nb-new">
-                <span className="span head">New walk-in customer<input ref={cardFile} type="file" accept="image/*" capture="environment" hidden onChange={(e) => scanCard(e.target.files?.[0])} />
+                <span className="span head">{shipper && nu.name === shipper.name ? "New customer from the invoice" : "New walk-in customer"}<input ref={cardFile} type="file" accept="image/*" capture="environment" hidden onChange={(e) => scanCard(e.target.files?.[0])} />
                   <button type="button" className="card" disabled={scan >= 0} onClick={() => cardFile.current?.click()}><Camera size={14} />{scan >= 0 ? `Reading card… ${scan}%` : "Scan visiting card"}</button><button type="button" aria-label="Close" onClick={() => setAdding(false)}><X size={15} /></button></span>
                 <input autoFocus value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="Full name / business name" aria-label="Full name or business name" />
                 <input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="Mobile number" aria-label="Mobile number" onKeyDown={(e) => { if (e.key === "Enter") register(); }} />
                 <input value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} inputMode="email" placeholder="Email ID (optional)" aria-label="Email ID, optional" />
                 <input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value.toUpperCase() })} placeholder="GSTIN (optional)" aria-label="GSTIN, optional" />
-                {cardAddr && <p className="span cardadr"><MapPin size={13} /><span>Address on card, saved as pickup: <b>{[cardAddr.address, cardAddr.address2, cardAddr.city, cardAddr.pin].filter(Boolean).join(", ")}</b></span><button type="button" aria-label="Do not use this address" onClick={() => setCardAddr(null)}><X size={13} /></button></p>}
+                <small className="span sub">Address (optional) · saved as this customer's default pickup address</small>
+                <input className="span" value={cardAddr?.address ?? ""} maxLength={ADDR_MAX} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), address: e.target.value })} placeholder="Shop / building, street, area" aria-label="Address, optional" />
+                <input value={cardAddr?.pin ?? ""} inputMode="numeric" placeholder="Pincode" aria-label="Pincode, optional" onChange={(e) => { const pin = e.target.value.replace(/\D/g, "").slice(0, 6); setCardAddr((c) => ({ ...(c ?? noCard), pin })); if (pin.length === 6) lookupPin(pin).then((t) => t && setCardAddr((c) => (c && c.pin === pin ? { ...c, city: t.city } : c))); }} />
+                <input value={cardAddr?.city ?? ""} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), city: e.target.value })} placeholder="City" aria-label="City, optional" />
                 <button type="button" className="nb-navy span" onClick={register}>Add customer</button>
               </div>}
             </div>
@@ -461,12 +493,12 @@ export default function QuickBook() {
                 <div><b>Appointment delivery</b><Seg v={svc.appt ? "Yes" : "No"} opts={["No", "Yes"]} on={(o) => setSvc({ ...svc, appt: o === "Yes" })} /><small>Fixed time slot at receiver</small></div>
                 <div className="full"><b>Freight mode</b><Seg v={PAY[pay]} opts={[PAY.prepaid, PAY.later, PAY.topay]} on={(o) => setPay((Object.keys(PAY) as (keyof typeof PAY)[]).find((k) => PAY[k] === o) ?? "later")} /><small>{pay === "prepaid" ? `Customer pays now · ${PREPAID_DISCOUNT * 100}% discount applied` : pay === "topay" ? `Receiver pays at delivery · ₹${TO_PAY_CHARGE} charge added` : `Customer pays after pickup · Prepaid gets ${PREPAID_DISCOUNT * 100}% off`}</small></div>
                 <div className="full"><b>Insurance</b><Seg v={INS[ins]} opts={[INS.owner, INS.carrier, INS.third]} on={(o) => setIns((Object.keys(INS) as (keyof typeof INS)[]).find((k) => INS[k] === o) ?? "owner")} /><small>{ins === "owner" ? "Owner's risk · no charge" : ins === "carrier" ? "Transporter covers damage · charged on invoice value" : "Separate insurer policy · widest cover, costs the most"}</small></div>
-                <div><b>Packaging</b><Seg v={svc.pack ? "Yes" : "No"} opts={["No", "Yes"]} on={(o) => setSvc({ ...svc, pack: o === "Yes" })} /><small>{svc.pack ? `${rupee(PACK_PER_KG * bill)} · you keep 100%` : `₹${PACK_PER_KG}/kg · by your franchise`}</small></div>
-                <div><b>Floor delivery</b><div className="nb-floor" role="group" aria-label="Delivery floor"><button type="button" aria-label="Lower floor" onClick={() => setFloors(Math.max(0, floors - 1))}>−</button><b>{floors ? `Floor ${floors}` : "Ground"}</b><button type="button" aria-label="Higher floor" onClick={() => setFloors(Math.min(30, floors + 1))}>+</button></div><small>{floors ? `${rupee(FLOOR_PER_KG * bill * floors)} · you keep 100%` : `₹${FLOOR_PER_KG}/kg per floor · ground free`}</small></div>
+                <div><b>Packaging</b><Seg v={svc.pack ? "Yes" : "No"} opts={["No", "Yes"]} on={(o) => setSvc({ ...svc, pack: o === "Yes" })} /><small>{svc.pack ? `${rupee(PACK_PER_KG * bill)} · only transporters that pack are shown` : `₹${PACK_PER_KG}/kg · done by the transporter`}</small></div>
+                <div><b>Floor delivery</b><div className="nb-floor" role="group" aria-label="Delivery floor"><button type="button" aria-label="Lower floor" onClick={() => setFloors(Math.max(0, floors - 1))}>−</button><b>{floors ? `Floor ${floors}` : "Ground"}</b><button type="button" aria-label="Higher floor" onClick={() => setFloors(Math.min(30, floors + 1))}>+</button></div><small>{floors ? `${rupee(FLOOR_PER_KG * bill * floors)} · only transporters that deliver upstairs` : `₹${FLOOR_PER_KG}/kg per floor · ground free`}</small></div>
               </div>}
               {(sheet === "dims" || sheet === "svc") && <button type="button" className="nb-navy full" onClick={() => setSheet("")}>Done · update price</button>}
             </div>}
-            <p className="nb-ticks">✓ GST included · ✓ Weight checked · ✓ You earn on every booking</p>
+            <p className="nb-ticks">✓ GST included · ✓ Weight checked · ✓ Label, LR and manifest ready</p>
           </div>
 
           {(sheet === "from" || sheet === "to") && <><div className="nb-scrim" onClick={() => setSheet("")} /><div className="nb-sheet" role="dialog" aria-label={sheet === "from" ? "Pickup" : "Delivery"}>
@@ -501,20 +533,22 @@ export default function QuickBook() {
             <b>{quoted.length ? `${quoted.length} selected` : "Tick transporters below"}</b>
             {quoted.length > 0 ? <><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer">WhatsApp</a><a href={mail("JDAC freight quotation", quoteText)}>Email</a><button type="button" onClick={() => copy("q", quoteText)}>{copied === "q" ? `Copied ${quoted.length} ✓` : "Copy"}</button></> : <small>{cust ? `Quote goes to ${cust.name}` : "Choose a customer to send on WhatsApp directly"}</small>}
             <button type="button" className="x" aria-label="Close quotation" onClick={() => { setQuote(false); setQsel(null); }}><X size={15} /></button>
+            <label className={myPhone.trim() ? "nb-qphone" : "nb-qphone need"}>Contact number on the quotation<input value={myPhone} onChange={(e) => savePhone(e.target.value)} inputMode="tel" placeholder="Number customers should call" /></label>
           </div>}
           {!(chosen && !done) && !quote && <div className="nb-modes"><button type="button" className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>All{ready && <i>{all.length}</i>}</button>
             {modes.map((m) => { const n = all.filter((r) => r.mode === m.id).length; return <button type="button" key={m.id} className={filter === m.id ? "on" : ""} disabled={ready && !n} onClick={() => setFilter(m.id)}><m.icon size={14} style={{ color: filter === m.id ? "#fff" : m.color }} />{m.label}{ready && <i>{n}</i>}</button>; })}</div>}
-          {!ready && <div className="nb-empty"><b>{from ? "Choose delivery city" : "Choose pickup city"}</b><p>Every transporter's price appears here instantly, with the breakup and what you earn.</p></div>}
+          {!ready && <div className="nb-empty"><b>{from ? "Choose delivery city" : "Choose pickup city"}</b><p>Every transporter's price appears here instantly, with the breakup.</p></div>}
           {ready && boxes > 1 && bill <= 70 && <p className="nb-courier"><Package size={14} />Sending just 1 box? Courier prices show only for a single box.<button type="button" onClick={() => setRows([{ ...rows[0], q: 1 }])}>Make it 1 box</button></p>}
           {ready && <div className={chosen && !quote ? "nb-list one" : "nb-list"}>{(chosen && !quote ? [chosen] : quote ? sorted : shown).map((r) => <div key={r.id} className={"nb-card" + (quote ? (qIds.includes(r.id) ? " on" : "") : chosen?.id === r.id ? " on" : "") + (r.id === cheapest ? " best" : "")} style={{ borderLeftColor: r.color }}>
             <div className="r1"><span className="ic" style={{ color: r.color }}><r.icon size={18} aria-hidden="true" /><small>{r.label}</small></span>
               <div className="grow"><b>{r.name}{r.id === cheapest && <i className="flag">Cheapest</i>}</b>
-                <p><em className={r.star ? "star" : ""}>{r.star ? "★ " : ""}{r.badge}</em>{rated[r.name] ? <small className="rate" title={`${rated[r.name][1]} ratings from your delivered shipments`}><Star size={11} fill="currentColor" />{(rated[r.name][0] / rated[r.name][1]).toFixed(1)}<i>({rated[r.name][1]})</i></small> : <small className="norate">No ratings yet</small>}<small><Clock size={11} />{r.eta}</small><small className={r.door[0] ? "door" : "self"}>{r.door[0] ? "Door pickup" : "Self drop"}</small><small className="arr">›</small><small className={r.door[1] ? "door" : "self"}>{r.door[1] ? "Door delivery" : "Self collect"}</small></p></div>
-              <div className="amt"><b>{rupee(r.total)}</b><small>₹{(r.total / bill).toFixed(2)}/kg · GST incl.</small><small className="earn">You earn {rupee(r.earn)}</small></div>
+                <p className="rt">{rated[r.name] ? <small className="rate" title={`${rated[r.name][1]} ratings from your delivered shipments`}><Star size={11} fill="currentColor" />{(rated[r.name][0] / rated[r.name][1]).toFixed(1)}<i>({rated[r.name][1]})</i></small> : <small className="norate">No ratings yet</small>}<small><Clock size={11} />{r.eta}</small></p>
+                <p className="svc"><span className={r.door[0] ? "door" : "self"}>{r.door[0] ? <Truck size={12} /> : <Package size={12} />}{r.door[0] ? "Door pickup" : "Self drop"}</span><i>→</i><span className={r.door[1] ? "door" : "self"}>{r.door[1] ? <Truck size={12} /> : <Package size={12} />}{r.door[1] ? "Door delivery" : "Self collect"}</span></p></div>
+              <div className="amt"><b>{rupee(r.total)}</b><small>₹{(r.total / bill).toFixed(2)}/kg · GST incl.</small></div>
               <div className="act">{quote ? <button type="button" role="checkbox" aria-checked={qIds.includes(r.id)} className={qIds.includes(r.id) ? "nb-tick on" : "nb-tick"} onClick={() => qToggle(r.id)}>{qIds.includes(r.id) ? <><Check size={14} strokeWidth={3} />Added</> : "+ Quote"}</button> : <button type="button" className="nb-book" onClick={() => book(r.id)}>{chosen?.id === r.id ? "Selected ✓" : "Book ›"}</button>}<button type="button" className="brk" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? "" : r.id)}>Breakup <ChevronDown size={12} /></button></div></div>
-            {open === r.id && <ul className="brkup">{r.lines.map(([l, v]) => <li key={l}><span>{l}</span><b>{v < 0 ? "− " + rupee(-v) : rupee(v)}</b></li>)}
+            {open === r.id && <ul className="brkup"><li><span>Transporter type</span><b>{r.badge}</b></li>{r.lines.map(([l, v]) => <li key={l}><span>{l}</span><b>{v < 0 ? "− " + rupee(-v) : rupee(v)}</b></li>)}
               <li className="tot"><span>Total · customer pays</span><b>{rupee(r.total)}</b></li>
-              <li className="earn"><span>You earn · {FRANCHISE_MARGIN * 100}% of freight{markup ? (markup > 0 ? " + markup" : " − discount") : ""}{own ? " + packaging / floor" : ""}</span><b>{rupee(r.earn)}</b></li></ul>}
+</ul>}
           </div>)}</div>}
           {ready && !shown.length && !chosen && <div className="nb-empty"><b>No {modes.find((m) => m.id === filter)?.label} price for this shipment</b><p>Try All, or change the number of boxes.</p></div>}
           </>}
@@ -573,7 +607,7 @@ export default function QuickBook() {
           <div className="nb-pay">
             <div className="grow"><b>{chosen.name} · {route}</b><small>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {chosen.door[0] ? "Door pickup" : "Self drop"} › {chosen.door[1] ? "Door delivery" : "Self collect"} · {pay === "prepaid" ? "customer pays now" : pay === "topay" ? "receiver pays at delivery" : "customer pays after pickup"}</small>
               {short > 0 && <small className="warn">Wallet short by {money(short)}. <Link href="/passbook">Recharge</Link> before booking (this sample lets you continue).</small>}</div>
-            <div className="tot"><b>{money(chosen.total)}</b><small>You earn {money(chosen.earn)}</small></div>
+            <div className="tot"><b>{money(chosen.total)}</b><small>GST included</small></div>
             <button type="button" className="nb-orange" onClick={confirm}>Continue to payment</button>
           </div>
         </div>}
@@ -584,10 +618,11 @@ export default function QuickBook() {
             <div className="nb-payopt"><div><b>Send payment link</b><small>{stage === "sent" ? "Link sent · waiting for the customer to pay" : "Razorpay link to the customer · card, UPI, net banking"}</small></div>
               <p><a className="nbwa" href={wa(payText)} target="_blank" rel="noreferrer" onClick={() => setStage("sent")}>WhatsApp</a><a href={mail("JDAC payment request", payText)} onClick={() => setStage("sent")}>Email</a><button type="button" onClick={() => { copy("p", payLink); setStage("sent"); }}>{copied === "p" ? "Copied ✓" : "Copy link"}</button>
                 {stage === "sent" && <button type="button" className="ok" onClick={() => finish("Paid online · Razorpay")}>Mark as paid</button>}</p></div>
-            <div className="nb-payopt"><div><b>Received at the counter</b><small>Customer paid you directly</small></div><p><button type="button" onClick={() => finish("Paid · cash at counter")}>Cash</button><button type="button" onClick={() => finish("Paid · UPI at counter")}>UPI</button></p></div>
+            <div className={short > 0 ? "nb-payopt lowbal" : "nb-payopt"}><div><b>Received at the counter</b><small>{short > 0 ? `Operational wallet has ${money(s.op)}. It is short by ${money(short)} for this booking.` : `${rupee(chosen.due)} (JDAC price, before your markup) is deducted from your operational wallet · balance ${money(s.op)}`}</small></div>
+              <p>{short > 0 ? <button type="button" className="ok" onClick={() => { const add = Math.ceil(short / 100) * 100; s.topUp(add); s.say(`${rupee(add)} added to the operational wallet (sample recharge).`); }}>Recharge {rupee(Math.ceil(short / 100) * 100)}</button> : null}<button type="button" disabled={short > 0} onClick={() => finish("Paid · cash at counter", true)}>Cash</button><button type="button" disabled={short > 0} onClick={() => finish("Paid · UPI at counter", true)}>UPI</button></p></div>
             <div className="nb-payopt"><div><b>Collect after pickup</b><small>{pay === "later" ? "Customer chose pay after pickup" : "Book now, collect later at your risk"}</small></div><p><button type="button" onClick={() => finish("To collect after pickup")}>Book now</button></p></div>
           </>}
-          <small className="nb-fine">Sample: the Razorpay link is a placeholder until billing is connected. The label is generated after this step.</small>
+          <small className="nb-fine">Cash or UPI taken at the counter is deducted from your operational wallet. Sample: the Razorpay link and the wallet recharge are placeholders until billing is connected.</small>
         </div>}
 
         {done && chosen && cur && <div className="nb-done2" role="status" ref={doneRef}>
