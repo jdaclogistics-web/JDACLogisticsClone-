@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { BarChart3, Bell, ChevronDown, ChevronRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
+import { BarChart3, Bell, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
 import { brand, partner } from "@/lib/brand";
 import { nav, parents, titles } from "@/lib/nav";
 import { money } from "@/lib/data";
@@ -25,19 +25,23 @@ export default function Shell({ children }: { children: ReactNode }) {
   const current = nav.find((g) => g.items.some((i) => i[0] === at))?.title;
   const [open, setOpen] = useState<string | undefined>(current);
   const [menu, setMenu] = useState(false);
+  // Desktop only: collapse the side menu to an icon rail so the page gets the full width. Remembered per browser.
+  const [mini, setMini] = useState(false);
+  useEffect(() => { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} }, []);
+  const rail = (v: boolean) => { setMini(v); try { localStorage.setItem("jdac-menu", v ? "mini" : "full"); } catch {} };
   useEffect(() => { setOpen(current); setMenu(false); }, [path, current]);
   return (
-    <div className="shell">
+    <div className={mini ? "shell railed" : "shell"}>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <aside className={menu ? "side open" : "side"}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <Link href="/" className="brand"><img src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/logo.png"} alt={brand.full} width={204} height={39} /></Link>
         <nav aria-label="Main">
-          <Link href="/" className={path === "/" ? "top on" : "top"}><Gauge size={19} />Dashboard</Link>
+          <Link href="/" title="Dashboard" className={path === "/" ? "top on" : "top"}><Gauge size={19} />Dashboard</Link>
           {nav.map((g) => { const I = icons[g.icon], o = open === g.title; return (
             <div key={g.title}>
               <p className="sec">{g.title}</p>
-              <button className={o || current === g.title ? "top on" : "top"} aria-expanded={o} onClick={() => setOpen(o ? undefined : g.title)}><I size={19} />{g.title}{o ? <ChevronDown size={16} className="chev" /> : <ChevronRight size={16} className="chev" />}</button>
+              <button className={o || current === g.title ? "top on" : "top"} aria-expanded={o} title={g.title} onClick={() => { if (mini) { rail(false); setOpen(g.title); } else setOpen(o ? undefined : g.title); }}><I size={19} />{g.title}{o ? <ChevronDown size={16} className="chev" /> : <ChevronRight size={16} className="chev" />}</button>
               {o && <ul>{g.items.map(([k, l]) => <li key={k}><Link href={"/" + k} aria-current={at === k ? "page" : undefined}>{l}</Link></li>)}</ul>}
             </div>); })}
         </nav>
@@ -46,6 +50,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <div className="main">
         <header className="bar">
           <button className="burger" aria-label="Menu" onClick={() => setMenu(true)}><Menu size={20} /></button>
+          <button className="railbtn" aria-label={mini ? "Expand menu" : "Collapse menu"} title={mini ? "Expand menu" : "Collapse menu"} aria-pressed={mini} onClick={() => rail(!mini)}>{mini ? <ChevronsRight size={20} /> : <ChevronsLeft size={20} />}</button>
           <b className="bar-title">{titles[slug] ?? ""}</b>
           <Purse />
           <button className="bell" aria-label="Notifications" onClick={() => s.say("No new notifications.")}><Bell size={21} /><i>0</i></button>
