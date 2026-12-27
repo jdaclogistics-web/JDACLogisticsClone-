@@ -11,11 +11,11 @@ type Role = { name: string; note: string; can: boolean[]; fixed?: boolean };
 const seedRoles: Role[] = [
   { name: "Owner", note: "Everything, including staff", can: areas.map(() => true), fixed: true },
   { name: "Counter staff", note: "Books shipments at the counter", can: [true, true, true, true, true, false, false, false] },
-  { name: "Pickup staff", note: "Collects parcels from customers", can: [false, false, true, true, false, false, false, false] },
+  { name: "Field executive", note: "Pickup and delivery: collects parcels from customers and delivers them", can: [false, false, true, true, false, false, false, false] },
   { name: "Accounts", note: "Billing, COD and reports", can: [true, false, true, false, true, true, true, false] },
 ];
 type Staff = { name: string; mobile: string; role: string; on: boolean; seen: string };
-const seedStaff: Staff[] = [{ name: partner.name, mobile: "9000000001", role: "Owner", on: true, seen: "Today" }, { name: "Pari Naik", mobile: "9000000211", role: "Counter staff", on: true, seen: "Today" }, { name: "Arjun Sethi", mobile: "9000000212", role: "Pickup staff", on: true, seen: "Yesterday" }, { name: "Mitali Ghosh", mobile: "9000000213", role: "Accounts", on: false, seen: "12 Dec 2026" }];
+const seedStaff: Staff[] = [{ name: partner.name, mobile: "9000000001", role: "Owner", on: true, seen: "Today" }, { name: "Pari Naik", mobile: "9000000211", role: "Counter staff", on: true, seen: "Today" }, { name: "Arjun Sethi", mobile: "9000000212", role: "Field executive", on: true, seen: "Yesterday" }, { name: "Mitali Ghosh", mobile: "9000000213", role: "Accounts", on: false, seen: "12 Dec 2026" }];
 
 function TeamView({ start = 0 }: { start?: number }) {
   const s = useStore(), [tab, setTab] = useState(start), [roles, setRoles] = useState(seedRoles), [staff, setStaff] = useState(seedStaff), [add, setAdd] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", role: "Counter staff" }), [nr, setNr] = useState("");

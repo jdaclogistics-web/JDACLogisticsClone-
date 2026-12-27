@@ -62,6 +62,28 @@ function Volumetric() {
     </section>
   );
 }
+// Performance: the last six months as bars, with this month against last month. Sample until the reports API is connected.
+const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function Performance({ cust }: { cust: string }) {
+  const [by, setBy] = useState<"rev" | "n">("rev");
+  const months = [5, 4, 3, 2, 1, 0].map((k) => { const a = Date.UTC(2026, 11 - k, 1), b = Date.UTC(2026, 12 - k, 1), rows = allPast.filter((o) => o.ts >= a && o.ts < b && (!cust || o.cust === cust)); const done = rows.filter((o) => o.status === "Delivered" || o.status === "Returned");
+    return { m: MN[new Date(a).getUTCMonth()], n: rows.length, rev: rows.reduce((t, o) => t + o.amount, 0), custs: new Set(rows.map((o) => o.cust)).size, ok: done.length ? Math.round((done.filter((o) => o.status === "Delivered").length / done.length) * 100) : 0, days: done.length ? done.reduce((t, o) => t + o.days, 0) / done.length : 0 }; });
+  const cur = months[5], prev = months[4], top = Math.max(1, ...months.map((m) => m[by])), g = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : a ? 100 : 0);
+  const best = months.reduce((a, b) => (b.rev > a.rev ? b : a));
+  const tiles: [string, string, number | null, string][] = [["Revenue this month", rupee(cur.rev), g(cur.rev, prev.rev), "vs " + prev.m], ["Bookings", String(cur.n), g(cur.n, prev.n), "vs " + prev.m], ["Your earning", rupee(cur.rev * FRANCHISE_MARGIN), g(cur.rev, prev.rev), `${FRANCHISE_MARGIN * 100}% of revenue`],
+    [cust ? "Avg per booking" : "Active customers", cust ? rupee(cur.rev / Math.max(1, cur.n)) : String(cur.custs), cust ? null : g(cur.custs, prev.custs), cust ? "this month" : "vs " + prev.m], ["Delivered", cur.ok + "%", null, "of closed shipments"], ["Avg delivery time", cur.days ? cur.days.toFixed(1) + " days" : "—", null, "this month"]];
+  return (
+    <section className="db-card db-perf" aria-label="Performance">
+      <header><div><h2>Your performance</h2><p>Last 6 months{cust ? " · " + cust : ""} · best month {best.m} with {rupee(best.rev)}</p></div>
+        <span className="units" role="group" aria-label="Chart shows">{([["rev", "Revenue"], ["n", "Bookings"]] as const).map(([k, l]) => <button type="button" key={k} className={by === k ? "on" : ""} aria-pressed={by === k} onClick={() => setBy(k)}>{l}</button>)}</span></header>
+      <div className="in">
+        <div className="bars" role="img" aria-label={months.map((m) => `${m.m}: ${by === "rev" ? rupee(m.rev) : m.n + " bookings"}`).join(", ")}>{months.map((m, i) => <div key={m.m} className={i === 5 ? "now" : ""}><b>{by === "rev" ? (m.rev >= 1000 ? "₹" + (m.rev / 1000).toFixed(m.rev >= 100000 ? 0 : 1) + "k" : rupee(m.rev)) : m.n}</b><i style={{ height: Math.max(3, (m[by] / top) * 100) + "%" }} /><small>{m.m}</small></div>)}</div>
+        <div className="tiles">{tiles.map(([l, v, d, note]) => <div key={l}><small>{l}</small><b>{v}</b><i className={d === null || d === 0 ? "" : d > 0 ? "up" : "down"}>{d === null ? note : `${d > 0 ? "+" : ""}${d}% ${note}`}</i></div>)}</div>
+      </div>
+    </section>
+  );
+}
+
 // Service adverts, rotating. Each opens New booking.
 const ads = [
   { icon: TrainFront, title: "Train cargo", text: "Lowest per-kg price for heavy loads between metros", cta: "Book train", bg: "linear-gradient(135deg, #0f8f6c, #16a37b)" },
@@ -139,6 +161,7 @@ export default function Dashboard() {
         <header><div><h2>Shipment journey</h2><p>{label}{cust ? " · " + cust : ""} · tap a stage to open those orders</p></div><Link href={"/all-orders" + (cust ? "?cust=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
         <ol>{journey.map((j, i) => <li key={j.l}><Link href={"/all-orders?status=" + encodeURIComponent(j.st) + q} style={{ color: j.c }}><span className="ic"><j.I size={17} /></span><b>{j.n}</b><small>{j.l}</small><i><em style={{ width: Math.max(6, (j.n / top) * 100) + "%" }} /></i></Link>{i < journey.length - 1 && <ChevronRight size={16} className="arr" aria-hidden="true" />}</li>)}</ol>
       </section>
+      <Performance cust={cust} />
       <PickupDesk cust={cust} below={<><LatestOrders cust={cust} /><Promo /></>} aside={<TransporterIds />} />
       <Volumetric />
     </div>

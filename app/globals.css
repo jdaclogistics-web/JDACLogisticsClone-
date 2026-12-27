@@ -1104,3 +1104,15 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .cu-led .tot td { background: #f4f6fb; border-top: 2px solid #d9dfec; }
 /* dashboard head: one row from 900px */
 @media (min-width: 1000px) and (max-width: 1199px) { .db-head { flex-wrap: nowrap; gap: 6px; } .db-head > div:first-child { flex: 1 1 0; min-width: 0; } .db-head h1 { font-size: 16px; } .db-head h1, .db-head > div:first-child p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .db-seg { flex: none; } .db-seg button { padding: 0 6px; font-size: 11px; } .db-cwrap { flex: 0 1 140px; min-width: 112px; } .db-new { padding: 0 10px; font-size: 12.5px; white-space: nowrap; flex: none; } }
+
+/* dashboard performance */
+.db-perf .in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; align-items: stretch; } .db-perf header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.db-perf .bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; height: 170px; align-items: end; padding: 4px 4px 0; border-bottom: 1px solid var(--ln, #e3e8f2); }
+.db-perf .bars div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 4px; min-width: 0; } .db-perf .bars b { font: 700 11px var(--head); color: var(--mut); white-space: nowrap; } .db-perf .bars i { width: 100%; max-width: 46px; border-radius: 7px 7px 0 0; background: #c9d6f5; } .db-perf .bars .now i { background: var(--jb); } .db-perf .bars .now b { color: var(--ink); }
+.db-perf .bars small { font: 700 11.5px var(--head); color: var(--mut); padding-bottom: 5px; }
+.db-perf .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .db-perf .tiles div { display: grid; align-content: center; gap: 1px; padding: 9px 11px; border: 1px solid var(--ln, #e3e8f2); border-radius: 11px; min-width: 0; }
+.db-perf .tiles small { font: 700 10.5px var(--head); letter-spacing: .03em; text-transform: uppercase; color: var(--mut); } .db-perf .tiles b { font: 800 17px var(--head); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .db-perf .tiles i { font: 600 11.5px var(--head); font-style: normal; color: var(--mut); } .db-perf .tiles i.up { color: #0d7a4a; } .db-perf .tiles i.down { color: #b3261e; }
+@media (max-width: 980px) { .db-perf .in { grid-template-columns: 1fr; } } @media (max-width: 520px) { .db-perf .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .db-perf .bars { gap: 5px; height: 140px; } }
+.pd-tabs button { padding: 0 7px !important; gap: 4px !important; font-size: 12px !important; white-space: nowrap; min-width: 0; }
+.db-flow li a small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15; }
+.db-perf .units { display: inline-flex; padding: 3px; background: #e9edf6; border-radius: 9px; margin: 0; } .db-perf .units button { height: 28px; padding: 0 12px; border-radius: 7px; font: 700 12px var(--head); color: var(--mut); background: none; } .db-perf .units button.on { background: var(--jb); color: #fff; }
