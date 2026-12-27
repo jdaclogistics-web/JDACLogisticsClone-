@@ -1,13 +1,15 @@
 import { slugs } from "@/lib/nav";
 import DataPage from "@/components/DataPage";
 import Orders from "@/components/Orders";
+import Customers from "@/components/Customers";
+import BulkBook from "@/components/BulkBook";
 import QuickBook from "@/components/QuickBook";
-import { BankDetails, BulkCreate, BulkRequests, Charges, Contacts, Ndr, PickupRequests, Withdrawals } from "@/components/Screens";
+import { BankDetails, BulkRequests, Charges, Contacts, Ndr, PickupRequests, Withdrawals } from "@/components/Screens";
 
 export const dynamicParams = false;
 export const generateStaticParams = () => slugs.map((slug) => ({ slug }));
 const custom: Record<string, () => React.ReactNode> = {
-  "all-orders": Orders, "create-order": QuickBook, "bulk-orders": BulkCreate, "bulk-pickup": BulkCreate, "bulk-pickup-requests": BulkRequests, "ndr-orders": Ndr,
+  "all-orders": Orders, "customer-list": Customers, "create-order": QuickBook, "bulk-orders": BulkBook, "bulk-pickup": BulkBook, "bulk-pickup-requests": BulkRequests, "ndr-orders": Ndr,
   "pickup-requests": PickupRequests, "onboard-contacts": Contacts, withdrawals: Withdrawals, "onboarding-settings": BankDetails,
   "freight-calculator": QuickBook, "other-charges-master": Charges,
 };

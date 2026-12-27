@@ -82,6 +82,7 @@ export default function QuickBook() {
   // Opened from the dashboard rate check: /create-order?from=PIN&to=PIN&kg=..&boxes=.. arrives with the route and weight filled.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), a = cities.find((c) => c.pin === q.get("from")), b = cities.find((c) => c.pin === q.get("to")), w = +(q.get("kg") ?? 0), n = +(q.get("boxes") ?? 0);
+    const who = sellers.find((x) => x.mobile === q.get("cust")); if (who) choose(who);
     if (a) setFrom(a); if (b) setTo(b); if (w > 0) setKg(Math.round(w)); const u = q.get("u") as Unit | null; if (u && TO_CM[u]) setUnit(u);
     if (n > 0) setRows([{ l: q.get("l") ?? "", b: q.get("b") ?? "", h: q.get("h") ?? "", q: Math.round(n) }]);
   }, []);

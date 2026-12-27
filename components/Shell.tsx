@@ -3,13 +3,13 @@ import TrackSearch from "./TrackSearch";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { BarChart3, Bell, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
+import { ReceiptText, BarChart3, Bell, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
 import { brand, partner } from "@/lib/brand";
 import { nav, parents, titles } from "@/lib/nav";
 import { money } from "@/lib/data";
 import { useStore } from "./Store";
 
-const icons: Record<string, typeof Package> = { box: Package, store: StoreIcon, cash: Banknote, users: Users, badge: IdCard, chart: BarChart3 };
+const icons: Record<string, typeof Package> = { bill: ReceiptText, box: Package, store: StoreIcon, cash: Banknote, users: Users, badge: IdCard, chart: BarChart3 };
 
 export function Purse({ big }: { big?: boolean }) {
   const s = useStore();
