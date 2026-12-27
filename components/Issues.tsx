@@ -31,7 +31,7 @@ export function NdrDesk() {
             <span data-l="Why it failed">{r.reason}<small>last tried {r.last}</small></span>
             <span data-l="Attempts"><b className="num">{r.attempts}</b></span>
             <span data-l="Status"><i className={"st " + ndrTone[r.state]}>{r.action || r.state}</i></span>
-            <span className="act">{r.state !== "Resolved" ? <a className="call" href={"tel:+91" + o.mobile} onClick={(e) => e.stopPropagation()}>Call {o.mobile}</a> : <em>Closed</em>}<ChevronDown size={16} className="chev" /></span>
+            <span className="act">{r.state !== "Resolved" ? <span className="phone">{o.mobile}</span> : <em>Closed</em>}<ChevronDown size={16} className="chev" /></span>
           </div>
           {on && <div className="pk-more two">
             <p><span><b>Receiver</b>{o.to.name} · {o.to.phone}<br />{o.to.address}, {o.to.city} {o.to.pin}</span></p>
@@ -85,7 +85,7 @@ export function WeightDesk() {
           {on && <div className="pk-more">
             <p className="wt-say"><span><b>What to tell the customer</b>Your shipment {o.no} was booked at {r.applied} kg. {o.carrier} measured {r.charged} kg ({r.note.toLowerCase().replace(/\.$/, "")}). That is {r.charged - r.applied} kg more, so {rupee(r.extra)} extra is payable. New total: {rupee(o.amount + r.extra)}.</span></p>
             <div><b className="lbl">Proof from the transporter</b>{r.proof.map((x) => <button type="button" key={x} onClick={() => window.open(URL.createObjectURL(new Blob([proofPage(r, x)], { type: "text/html" })), "_blank")}>{x}</button>)}<span className="dim">Box measured {r.dims} · raised {r.on}</span></div>
-            {live && <div><a className="pkwa" target="_blank" rel="noreferrer" href={wa(o.mobile, ask(r))} onClick={() => r.state === "New" && set(o.awb, "Customer informed", "Marked as informed. Collect the payment, then mark it paid.")}><Send size={13} />{r.state === "New" ? "Send to customer on WhatsApp" : "Remind customer"}</a><a href={"tel:+91" + o.mobile}>Call {o.mobile}</a>
+            {live && <div><a className="pkwa" target="_blank" rel="noreferrer" href={wa(o.mobile, ask(r))} onClick={() => r.state === "New" && set(o.awb, "Customer informed", "Marked as informed. Collect the payment, then mark it paid.")}><Send size={13} />{r.state === "New" ? "Send to customer on WhatsApp" : "Remind customer"}</a><span className="phone">{o.mobile}</span>
               <button type="button" className="go" onClick={() => set(o.awb, "Paid", `${rupee(r.extra)} marked as collected from ${o.cust} (sample).`)}>Customer paid {rupee(r.extra)}</button><Link href={`/all-orders?q=${o.awb}`}>Open order</Link></div>}
             {live && <label className="pk-fix">Customer does not agree? Write why and attach their proof, then dispute<span className="fixrow"><input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Example: weighed at pickup at 50 kg, photo attached" /><input type="file" accept="image/*,application/pdf" aria-label="Attach the customer's proof" /><button type="button" onClick={() => (why.trim() ? set(o.awb, "Disputed", "Dispute sent to JDAC (sample).") : s.say("Write the reason for the dispute first."))}>Dispute to JDAC</button></span></label>}
           </div>}

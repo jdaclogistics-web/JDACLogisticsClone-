@@ -410,6 +410,7 @@ export default function QuickBook() {
     <button type="button" className="all nbwa" onClick={() => shareDoc(["label", "lr", "manifest"], b, mobile)}><Send size={14} />Send all 3 to the customer on WhatsApp</button>
   </div>;
 
+  const vtabs = <div className="nb-vtabs" role="tablist"><button type="button" role="tab" aria-selected={view === "prices"} className={view === "prices" ? "on" : ""} onClick={() => setView("prices")}>Prices{ready && <i>{all.length}</i>}</button><button type="button" role="tab" aria-selected={view === "orders"} className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>{cust ? "Past bookings" : "All orders"}<i>{past.length}</i></button></div>;
   return (
     <section className="nb" aria-label="New booking">
       <div className="nb-cols">
@@ -536,9 +537,9 @@ export default function QuickBook() {
 
         <div className="nb-right">
         <aside className="nb-prices" aria-label="Prices">
-          <div className="nb-vtabs" role="tablist"><button type="button" role="tab" aria-selected={view === "prices"} className={view === "prices" ? "on" : ""} onClick={() => setView("prices")}>Prices{ready && <i>{all.length}</i>}</button><button type="button" role="tab" aria-selected={view === "orders"} className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>{cust ? "Past bookings" : "All orders"}<i>{past.length}</i></button></div>
+          {view !== "prices" && <div className="nb-phead">{vtabs}</div>}
           {view === "prices" && <>
-          <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from your transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>
+          <div className="nb-phead">{vtabs}<b>{ready ? `${all.length} prices found` : "Prices from your transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"} · {INS[ins]} insurance</small>}</b>
             {ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
             {chosen && !done ? <button type="button" className="nb-quote" onClick={() => { setPick(""); setStage(""); }}>Change transporter</button> : <Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} />}</div>
           {ready && qSent && <div className="nb-qlock" role="status"><Lock size={15} /><span>Quotation sent {qSent.via === "copied" ? "(copied)" : "by " + qSent.via} at {qSent.at} · price fixed{markup ? ` with markup ${markup > 0 ? "+" : ""}${markup}%` : ""}</span><button type="button" onClick={() => setQSent(null)}>Change price</button></div>}

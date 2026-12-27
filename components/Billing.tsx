@@ -47,7 +47,7 @@ function Billing({ start }: { start: Tab }) {
             <span data-l="To collect"><b className="num bad">{rupee(x.due)}</b></span>
             <span className="act"><a className="call wag" target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} href={`https://wa.me/91${x.c.mobile}?text=${encodeURIComponent(dueMessage(x, base))}`}>Send payment link</a><ChevronDown size={16} className="chev" /></span>
           </div>
-          {on && <div className="pk-more"><ul className="bl-lines">{x.rows.map((d) => <li key={d.o.awb}><span>{d.o.date} · {d.o.no} · {d.o.from.city} → {d.o.to.city} · {d.o.carrier} · {d.o.status} · {d.age} days</span><b>{rupee(d.o.amount)}</b></li>)}</ul><div><a className="pkwa" target="_blank" rel="noreferrer" href={`https://wa.me/91${x.c.mobile}?text=${encodeURIComponent(dueMessage(x, base))}`}>Send payment link on WhatsApp</a><a href={"tel:+91" + x.c.mobile}>Call {x.c.mobile}</a></div></div>}
+          {on && <div className="pk-more"><ul className="bl-lines">{x.rows.map((d) => <li key={d.o.awb}><span>{d.o.date} · {d.o.no} · {d.o.from.city} → {d.o.to.city} · {d.o.carrier} · {d.o.status} · {d.age} days</span><b>{rupee(d.o.amount)}</b></li>)}</ul><div><a className="pkwa" target="_blank" rel="noreferrer" href={`https://wa.me/91${x.c.mobile}?text=${encodeURIComponent(dueMessage(x, base))}`}>Send payment link on WhatsApp</a><span className="phone">{x.c.mobile}</span></div></div>}
         </li>; })}{!dueByCustomer.length && <li className="cu-empty">No payment is pending.</li>}</ul>
         <p className="cu-note">Bookings on "Pay after pickup" that are picked up but not paid yet. Sample data.</p></>}
 

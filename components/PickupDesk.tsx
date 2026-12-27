@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarClock, Check, ChevronDown, ChevronRight, Download, FileText, IndianRupee, Mail, MessageCircle, Phone, Send, TriangleAlert, Truck } from "lucide-react";
+import { Banknote, CalendarClock, Check, ChevronDown, ChevronRight, Download, FileText, IndianRupee, Mail, MessageCircle, Send, TriangleAlert, Truck } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { sellers } from "@/lib/data";
 import { codByCustomer } from "@/lib/cod";
@@ -54,7 +54,7 @@ export default function PickupDesk({ aside, cust = "" }: { aside?: ReactNode; cu
     <div className="pd">
       <section className="pd-card">
         <header>
-          <div><h2>Pickups</h2><p><b className="ok">{picked} picked up</b> · <b className="warn">{waiting.length} pending</b> · the transporter marks a pickup as done</p></div>
+          <div><h2>Pickups</h2><p><b className="ok">{picked} picked up</b> · <b className="warn">{waiting.length} pending</b> · status comes from the transporter</p></div>
           <Link href="/pickup-requests" className="pd-mailbtn">All pickups<ChevronRight size={15} /></Link>
           <button type="button" className="pd-mailbtn" onClick={() => setMail(true)}><Mail size={15} /><span className="lbl">Morning report</span><i className={set.on ? "on" : ""}>{set.on ? set.time : "Off"}</i></button>
         </header>
@@ -67,10 +67,8 @@ export default function PickupDesk({ aside, cust = "" }: { aside?: ReactNode; cu
             <li key={p.no}>
               <div className="row">
                 <span className="age" style={{ color: b.tone, borderColor: b.tone }}><b>{p.age === 0 ? "New" : p.age + "d"}</b><small>{p.day}</small></span>
-                <span className="pwho"><b>{p.no} · {c.company}<i>Customer</i></b><small>{c.contact} · {c.mobile}</small><small>Pickup {p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.mode}{!p.eway && <em>No e-way bill</em>}</small></span>
-                <a className="ib" href={"tel:+91" + c.mobile} aria-label={"Call " + c.contact}><Phone size={15} /></a>
-                <a className="ib wag" target="_blank" rel="noreferrer" aria-label={"WhatsApp " + c.contact} href={wa(c.mobile, `Namaste ${c.contact}, your JDAC pickup ${p.no} (${p.from} to ${p.to}, ${p.kg} kg) is planned for ${p.day.toLowerCase()}. Please keep the boxes packed and the invoice ready${p.eway ? "" : ", and share the e-way bill number"}. Thank you.`)}><MessageCircle size={15} /></a>
-                <span className="wait">{p.carrier}</span>
+                <span className="pwho"><b>{p.no} · {c.company}</b><small>{c.contact} · {c.mobile} · {p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.carrier}{!p.eway && <em>No e-way bill</em>}</small></span>
+                <span className={"pst " + (p.age > 3 ? "bad" : p.age > 0 ? "warn" : "ok")} title={"Status from " + p.carrier}>{p.age > 3 ? "Pickup delayed" : p.age > 0 ? "Pickup rescheduled" : p.day === "Today" ? "Out for pickup" : "Pickup scheduled"}</span>
                 <button type="button" className="ib" aria-label="More" aria-expanded={more} onClick={() => setOpen(more ? "" : p.no)}><ChevronDown size={16} /></button>
               </div>
               {more && <div className="more">
