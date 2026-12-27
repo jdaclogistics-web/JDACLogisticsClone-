@@ -1,0 +1,11 @@
+name: Branch preview
+# When a preview branch changes, rebuild the whole site from main so /<branch>/ is refreshed.
+on:
+  push: { branches: [himanshu-dev] }
+permissions: { actions: write, contents: read }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run web.yml --repo "${{ github.repository }}" --ref main
+        env: { GH_TOKEN: '${{ github.token }}' }

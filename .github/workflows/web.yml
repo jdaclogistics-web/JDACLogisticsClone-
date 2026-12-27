@@ -1,21 +1,41 @@
 name: Panel web (GitHub Pages)
-# Builds the panel and publishes it to GitHub Pages on every push to main.
+# Publishes main at /<repo>/ and each preview branch at /<repo>/<branch>/.
+# Runs on every push to main, and is started by branch-preview.yml when a preview branch changes.
 on:
   push: { branches: [main] }
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: true }
+concurrency: { group: pages, cancel-in-progress: false }
+env:
+  PREVIEW_BRANCHES: "himanshu-dev"   # space-separated; add more branch names here
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { ref: main }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: (for i in 1 2 3 4; do npm ci --no-audit --no-fund && exit 0; sleep 20; done; exit 1)
       # The site lives at /<repo name>/, so the build follows the repo name even after a rename.
       - run: npm run build
         env: { PAGES_BASE: '/${{ github.event.repository.name }}' }
+      # Preview branches. A branch that fails to build is skipped and does not stop the live site.
+      - name: Build preview branches
+        env: { REPO: '${{ github.event.repository.name }}' }
+        run: |
+          for b in $PREVIEW_BRANCHES; do
+            echo "::group::$b"
+            ( set -e
+              rm -rf "_preview/$b"
+              git clone --depth 1 --branch "$b" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "_preview/$b"
+              cd "_preview/$b"
+              npm ci --no-audit --no-fund
+              PAGES_BASE="/$REPO/$b" npm run build
+              test -f out/index.html
+            ) && mv "_preview/$b/out" "out/$b" && echo "Preview added at /$b/" || echo "::warning::Preview for $b was skipped (branch missing or build failed)"
+            echo "::endgroup::"
+          done
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with: { path: out }
