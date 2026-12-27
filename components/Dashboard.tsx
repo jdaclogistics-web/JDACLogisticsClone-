@@ -6,7 +6,7 @@ import { partner } from "@/lib/brand";
 import { cities } from "@/lib/data";
 import { Unit, volumetric } from "@/lib/rates";
 import PickupDesk from "./PickupDesk";
-import { carriers, modes } from "./QuickBook";
+import { carriers, FRANCHISE_MARGIN, modes } from "./QuickBook";
 
 // The dashboard only reports: numbers for the chosen period, pickups, follow-ups and a quick rate check.
 // Booking lives on its own page, opened with the New booking button. All figures are samples until the API is connected.
@@ -17,8 +17,9 @@ const kpis = [
   { label: "In transit", icon: Truck, tone: "amber", n: [9, 8, 14, 22], d: [13, 0, 17, 5], to: "/all-orders" },
   { label: "Delivered", icon: CircleCheck, tone: "green", n: [4, 6, 21, 97], d: [-33, 20, 5, 14], to: "/all-orders" },
   { label: "NDR", icon: TriangleAlert, tone: "red", n: [1, 0, 2, 5], d: [0, 0, 0, -17], to: "/ndr-orders", bad: true },
-  { label: "You earned", icon: IndianRupee, tone: "blue", n: [1840, 1420, 9860, 41200], d: [30, 4, 15, 12], to: "/passbook", money: true },
 ];
+// Booking revenue = what customers paid for bookings in the period (GST included). Earned = the franchise's 1% share of it.
+const revenue = { n: [23000, 17750, 123250, 515000], d: [30, 4, 15, 12], bars: [[14200, 18900, 9600, 21400, 16800, 17750, 23000], [12100, 14200, 18900, 9600, 21400, 16800, 17750], [98400, 104300, 91800, 112600, 107200, 118900, 123250], [402000, 438500, 421000, 467300, 455800, 489600, 515000]], unit: ["Last 7 days", "7 days to yesterday", "Last 7 weeks", "Last 7 months"] };
 const journey: [string, string, number[]][] = [["Booked", "#23408e", [5, 5, 31, 128]], ["Manifested", "#3b82f6", [3, 5, 29, 124]], ["In transit", "#f05a25", [9, 8, 14, 22]], ["Out for delivery", "#d97706", [2, 3, 6, 9]], ["Delivered", "#0b7a55", [4, 6, 21, 97]]];
 const rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
@@ -58,7 +59,11 @@ export default function Dashboard() {
         <Link href="/freight-calculator" className="db-ghost"><Calculator size={16} />Freight calculator</Link>
         <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking</Link>
       </div>
-      <div className="db-kpis">{kpis.map((k) => { const d = k.d[p], good = k.bad ? d <= 0 : d >= 0; return <Link href={k.to} key={k.label} className="db-kpi"><span className={"ico " + k.tone}><k.icon size={17} /></span><b>{k.money ? rupee(k.n[p]) : k.n[p]}</b><small>{k.label}</small><i className={d === 0 ? "" : good ? "up" : "down"}>{d === 0 ? "No change" : `${d > 0 ? "+" : ""}${d}%`} {versus[p]}</i></Link>; })}</div>
+      <div className="db-kpis">
+        <Link href="/passbook" className="db-rev"><div><small>Booking revenue · {periods[p]}</small><b>{rupee(revenue.n[p])}</b><i>{revenue.d[p] > 0 ? "+" : ""}{revenue.d[p]}% {versus[p]}</i></div>
+          <div className="bars" role="img" aria-label={`${revenue.unit[p]} revenue trend`}>{revenue.bars[p].map((v, i, all) => <span key={i} className={i === all.length - 1 ? "now" : ""} style={{ height: Math.max(12, (v / Math.max(...all)) * 100) + "%" }} />)}<em>{revenue.unit[p]}</em></div>
+          <p><span><IndianRupee size={12} />You earned ({FRANCHISE_MARGIN * 100}%) <strong>{rupee(revenue.n[p] * FRANCHISE_MARGIN)}</strong></span><span>{kpis[0].n[p]} bookings</span><span>Avg {rupee(revenue.n[p] / Math.max(1, kpis[0].n[p]))} per booking</span></p></Link>
+        {kpis.map((k) => { const d = k.d[p], good = k.bad ? d <= 0 : d >= 0; return <Link href={k.to} key={k.label} className="db-kpi"><span className={"ico " + k.tone}><k.icon size={17} /></span><b>{k.n[p]}</b><small>{k.label}</small><i className={d === 0 ? "" : good ? "up" : "down"}>{d === 0 ? "No change" : `${d > 0 ? "+" : ""}${d}%`} {versus[p]}</i></Link>; })}</div>
       <PickupDesk />
       <div className="db-two">
         <RateCheck />

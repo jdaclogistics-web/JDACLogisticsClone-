@@ -34,7 +34,9 @@ const INS = { owner: "Owner", carrier: "Carrier", third: "Third party" } as cons
 // Freight mode. Default is pay after pickup; prepaid gets a discount; to-pay adds the to-pay charge from Other Charges Master (sample value here).
 const PAY = { prepaid: "Prepaid", later: "Pay after pickup", topay: "To pay" } as const, PREPAID_DISCOUNT = 0.05, TO_PAY_CHARGE = 50;
 const TO_CM: Record<Unit, number> = { CM: 1, IN: 2.54, FT: 30.48 };
-const FRANCHISE_MARGIN = 0.08, PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
+// Franchise earns 1% of the freight (franchise staff are on payroll).
+export const FRANCHISE_MARGIN = 0.01;
+const PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
 
 // Sample per-kg rates by mode. Icons and order follow the JDAC brand guide.
 export const modes = [
