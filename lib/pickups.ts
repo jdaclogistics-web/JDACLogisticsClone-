@@ -17,3 +17,6 @@ export const pendingSeed: Pending[] = [
 export const pickedUp = allPast.filter((o) => o.status !== "Booked");
 export const pickupTotals = { pending: pendingSeed.length, done: pickedUp.length, all: pendingSeed.length + pickedUp.length, late: pendingSeed.filter((p) => p.age > 3).length };
 export const pickupAddress = (p: Pending) => { const c = sellers[p.s], a = bookOf(c.company).find((x) => x.kind === "pickup" && x.city === p.from) ?? bookOf(c.company)[0]; return a ? `${a.address}, ${a.city} ${a.pin}` : `${c.address}, ${c.city} ${c.pin}`; };
+
+// Sample AWB for a pending pickup, made from its order number until the transporter API returns the real one.
+export const awbOf = (no: string) => "JD70" + String((+no.replace(/\D/g, "") * 178931) % 100000000).padStart(8, "0");

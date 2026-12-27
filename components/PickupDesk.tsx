@@ -6,7 +6,8 @@ import { partner } from "@/lib/brand";
 import { sellers } from "@/lib/data";
 import { codByCustomer } from "@/lib/cod";
 import { ageText, bucketOf, buckets, morningReport } from "@/lib/morningReport";
-import { pendingSeed, pickupTotals, type Pending } from "@/lib/pickups";
+import { awbOf, pendingSeed, pickupTotals, type Pending } from "@/lib/pickups";
+import { fullName } from "@/lib/transporters";
 import { allPast } from "@/lib/samples";
 import { dueByCustomer, dueMessage, ndrSeed, rupee as inr, weightSeed } from "@/lib/desk";
 import Modal from "./Modal";
@@ -67,7 +68,7 @@ export default function PickupDesk({ aside, cust = "" }: { aside?: ReactNode; cu
             <li key={p.no}>
               <div className="row">
                 <span className="age" style={{ color: b.tone, borderColor: b.tone }}><b>{p.age === 0 ? "New" : p.age + "d"}</b><small>{p.day}</small></span>
-                <span className="pwho"><b>{p.no} · {c.company}</b><small>{c.contact} · {c.mobile} · {p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.carrier}{!p.eway && <em>No e-way bill</em>}</small></span>
+                <span className="pwho"><b>{p.no} · {c.company}</b><small><strong>AWB {awbOf(p.no)} · {fullName(p.carrier)}</strong> · {c.contact} · {c.mobile} · {p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"}</small></span>
                 <span className={"pst " + (p.age > 3 ? "bad" : p.age > 0 ? "warn" : "ok")} title={"Status from " + p.carrier}>{p.age > 3 ? "Pickup delayed" : p.age > 0 ? "Pickup rescheduled" : p.day === "Today" ? "Out for pickup" : "Pickup scheduled"}</span>
                 <button type="button" className="ib" aria-label="More" aria-expanded={more} onClick={() => setOpen(more ? "" : p.no)}><ChevronDown size={16} /></button>
               </div>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChevronDown, Download, MapPin, Search, Send, Truck } from "lucide-react";
 import { sellers } from "@/lib/data";
 import { ageText, bucketOf, buckets } from "@/lib/morningReport";
-import { pendingSeed, pickedUp, pickupAddress, pickupTotals as T } from "@/lib/pickups";
+import { awbOf, pendingSeed, pickedUp, pickupAddress, pickupTotals as T } from "@/lib/pickups";
 
 // Pickups, from the franchise's side: everything booked, what is picked up and what is still pending.
 // View only. The transporter marks a pickup as done on the vendor side; the franchise follows up the pending ones.
@@ -45,7 +45,7 @@ export default function Pickups() {
             {tab !== "Picked up" && pend.map((p) => { const c = sellers[p.s], b = buckets[bucketOf(p.age)], on = open === p.no; return <li key={p.no} className={on ? "on" : ""}>
               <button type="button" className="row" aria-expanded={on} onClick={() => setOpen(on ? "" : p.no)}>
                 <span className="age" style={{ color: b.tone, borderColor: b.tone }}><b>{p.age === 0 ? "New" : p.age + "d"}</b><small>waiting</small></span>
-                <span className="pwho"><b>{p.no} · {c.company}</b><small>{p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.mode}</small></span>
+                <span className="pwho"><b>{p.no} · {c.company}</b><small>AWB {awbOf(p.no)} · {p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.mode}</small></span>
                 <span className="car"><Truck size={13} />{p.carrier}</span>
                 <span className="day">Pickup {p.day.toLowerCase()}{!p.eway && <em>No e-way bill</em>}</span>
                 <i className="st pending">Pending</i><ChevronDown size={16} className="chev" />
