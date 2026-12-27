@@ -4,6 +4,7 @@ import Orders from "@/components/Orders";
 import Customers from "@/components/Customers";
 import BulkBook from "@/components/BulkBook";
 import CodDesk from "@/components/CodDesk";
+import Reports from "@/components/Reports";
 import Staff, { Roles } from "@/components/Team";
 import QuickBook from "@/components/QuickBook";
 import { BankDetails, BulkRequests, Charges, Contacts, Ndr, PickupRequests, Withdrawals } from "@/components/Screens";
@@ -11,7 +12,7 @@ import { BankDetails, BulkRequests, Charges, Contacts, Ndr, PickupRequests, With
 export const dynamicParams = false;
 export const generateStaticParams = () => slugs.map((slug) => ({ slug }));
 const custom: Record<string, () => React.ReactNode> = {
-  "all-orders": Orders, "customer-list": Customers, "cod-remittance": CodDesk, "cod-payout": CodDesk, staff: Staff, role: Roles, "create-order": QuickBook, "bulk-orders": BulkBook, "bulk-pickup": BulkBook, "bulk-pickup-requests": BulkRequests, "ndr-orders": Ndr,
+  "all-orders": Orders, "customer-list": Customers, "order-report": Reports, "user-wise-report": Reports, "ndr-report": Reports, "cod-remittance": CodDesk, "cod-payout": CodDesk, staff: Staff, role: Roles, "create-order": QuickBook, "bulk-orders": BulkBook, "bulk-pickup": BulkBook, "bulk-pickup-requests": BulkRequests, "ndr-orders": Ndr,
   "pickup-requests": PickupRequests, "onboard-contacts": Contacts, withdrawals: Withdrawals, "onboarding-settings": BankDetails,
   "freight-calculator": QuickBook, "other-charges-master": Charges,
 };
