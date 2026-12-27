@@ -32,10 +32,10 @@ export const people = ["Reyansh Gupta", "Diya Menon", "Arjun Sethi", "Pari Naik"
 
 export const warehouses = [
   { name: "JDAC Logistics Hub", owner: "JDAC Logistics", line: "Pune, Maharashtra, Pune, Maharashtra", city: "Pune", pin: "", phone: "9000000001" },
-  { name: "Pune City Warehouse", owner: "Aarav Deshmukh", line: "Lokmanya Nagar, Pune City, Maharashtra - 411030, Pune, Maharashtra", city: "Pune", pin: "411030", phone: "9000000002" },
-  { name: "Nashik Road Warehouse", owner: "Aarav Deshmukh", line: "Plot 14, MIDC Ambad, Near Garware Point, Nashik, Maharashtra", city: "Nashik", pin: "422010", phone: "9000000003" },
-  { name: "Surat Ring Road Warehouse", owner: "Aarav Deshmukh", line: "Plot 21, Ring Road Industrial Estate, Surat, Gujarat", city: "Surat", pin: "395003", phone: "9000000004" },
-  { name: "Panaji Warehouse", owner: "Aarav Deshmukh", line: "L-46, Phase II, Riverside Industrial Estate, Panaji, Goa", city: "Panaji", pin: "403001", phone: "9000000005" },
+  { name: "Pune City Warehouse", owner: "Mr. Darshan Soni", line: "Lokmanya Nagar, Pune City, Maharashtra - 411030, Pune, Maharashtra", city: "Pune", pin: "411030", phone: "9000000002" },
+  { name: "Nashik Road Warehouse", owner: "Mr. Darshan Soni", line: "Plot 14, MIDC Ambad, Near Garware Point, Nashik, Maharashtra", city: "Nashik", pin: "422010", phone: "9000000003" },
+  { name: "Surat Ring Road Warehouse", owner: "Mr. Darshan Soni", line: "Plot 21, Ring Road Industrial Estate, Surat, Gujarat", city: "Surat", pin: "395003", phone: "9000000004" },
+  { name: "Panaji Warehouse", owner: "Mr. Darshan Soni", line: "L-46, Phase II, Riverside Industrial Estate, Panaji, Goa", city: "Panaji", pin: "403001", phone: "9000000005" },
 ];
 
 export type Order = {
