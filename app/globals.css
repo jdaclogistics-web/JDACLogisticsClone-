@@ -341,3 +341,12 @@ td { padding: 19px 16px; border-bottom: 1px solid var(--line); font-size: 13px; 
   .shell.railed .me { justify-content: center; padding: 13px 0; }
 }
 @media (max-width: 820px) { .railbtn { display: none; } }
+
+/* ---------- Compact panel pass ---------- */
+.qb-sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.qb { padding: 18px; gap: 14px; } .qb-head h1 { font-size: 20px; } .qb input:not([type=file]) { height: 42px; font-size: 14px; } .qb-cta { height: 42px; font-size: 15px; }
+.qb-ghost, .qb-chip, .qb-book { min-height: 40px; } .qb-row .qb-chip { min-height: 34px; } .qb-upload { min-height: 46px; } .qb-rate { padding: 9px 12px; } .qb-ico { width: 40px; height: 40px; } .qb-price b { font-size: 18px; }
+.qb-block { gap: 10px; padding-top: 14px; } .qb-opts { padding: 8px 12px; } .qb-box { padding: 14px; gap: 10px; } .qb-step.tint { padding: 10px 12px; }
+.dash { gap: 18px; } .kpi { padding: 12px 14px; } .kpi b { margin: 8px 0 2px; } .kpis { gap: 14px; } .promo { min-height: 84px; padding: 14px 20px 18px 24px; } .promo > svg { width: 44px; height: 44px; }
+main { padding-top: 18px; } .bar { height: 60px; }
+@media (min-width: 821px) { .welcome.slim { display: none; } }

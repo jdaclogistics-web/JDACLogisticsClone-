@@ -16,11 +16,11 @@ const FRANCHISE_MARGIN = 0.08, PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR =
 
 // Sample per-kg rates by mode. Order and icons follow the JDAC brand guide: Rail · Bus · Surface · Courier · Air.
 const modes = [
-  { id: "rail", name: "Smart Rail", label: "Rail", icon: TrainFront, color: "#16A37B", kg: 6.5, days: ["2 days", "3 days", "4–5 days"], tag: "Cheapest" },
-  { id: "bus", name: "Smart Bus", label: "Bus", icon: Bus, color: "#7C3AED", kg: 9, days: ["Same day", "Next day", "2–3 days"], tag: "" },
-  { id: "surface", name: "Smart Surface", label: "Surface", icon: Truck, color: "#F05A25", kg: 13, days: ["1 day", "2–3 days", "4–6 days"], tag: "" },
-  { id: "courier", name: "Smart Courier", label: "Courier", icon: Package, color: "#3B82F6", kg: 22, days: ["1 day", "2 days", "3–4 days"], tag: "" },
-  { id: "air", name: "Smart Air", label: "Air", icon: Plane, color: "#0284C7", kg: 85, days: ["Same day", "Next day", "1–2 days"], tag: "Fastest" },
+  { id: "rail", rank: 5, name: "Smart Rail", label: "Rail", icon: TrainFront, color: "#16A37B", kg: 6.5, days: ["2 days", "3 days", "4–5 days"] },
+  { id: "bus", rank: 2, name: "Smart Bus", label: "Bus", icon: Bus, color: "#7C3AED", kg: 9, days: ["Same day", "Next day", "2–3 days"] },
+  { id: "surface", rank: 4, name: "Smart Surface", label: "Surface", icon: Truck, color: "#F05A25", kg: 13, days: ["1 day", "2–3 days", "4–6 days"] },
+  { id: "courier", rank: 3, name: "Smart Courier", label: "Courier", icon: Package, color: "#3B82F6", kg: 22, days: ["1 day", "2 days", "3–4 days"] },
+  { id: "air", rank: 1, name: "Smart Air", label: "Air", icon: Plane, color: "#0284C7", kg: 85, days: ["Same day", "Next day", "1–2 days"] },
 ];
 
 // Accepts a city name or a PIN code. The sample list only knows a few cities.
@@ -35,14 +35,16 @@ const place = (q: string) => {
 export default function QuickBook() {
   const s = useStore(), file = useRef<HTMLInputElement>(null);
   const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [adding, setAdding] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", gst: "" });
-  const [f, setF] = useState(blank), [dims, setDims] = useState(false), [shown, setShown] = useState(false), [filter, setFilter] = useState("all"), [pick, setPick] = useState("");
+  const [f, setF] = useState(blank), [dims, setDims] = useState(false), [shown, setShown] = useState(false), [filter, setFilter] = useState("all"), [sort, setSort] = useState("cheap"), [pick, setPick] = useState("");
   const [door, setDoor] = useState({ pickup: true, delivery: true }), [add, setAdd] = useState({ pack: false, floor: false, ins: false, cod: false });
   const [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [done, setDone] = useState(false);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   const A = place(f.from), B = place(f.to), boxes = +f.boxes || 0, vol = dims ? ((+f.l || 0) * (+f.w || 0) * (+f.h || 0) * boxes) / VOL_DIVISOR : 0, bill = Math.max(+f.kg || 0, Math.round(vol * 100) / 100);
   const zone = A && B ? (A.city === B.city ? 0 : A.state === B.state ? 1 : 2) : 2, extra = (add.pack ? PACK_PER_KG * bill : 0) + (add.floor ? FLOOR_PER_KG * bill : 0);
-  const rates = modes.map((m) => { const freight = Math.round(m.kg * bill * [0.7, 1, 1.35][zone]); return { ...m, off: m.id === "courier" && boxes !== 1, total: freight + extra, earn: Math.round(freight * FRANCHISE_MARGIN) + extra, eta: m.days[zone] }; });
+  const priced = modes.map((m) => { const freight = Math.round(m.kg * bill * [0.7, 1, 1.35][zone]); return { ...m, off: m.id === "courier" && boxes !== 1, total: freight + extra, earn: Math.round(freight * FRANCHISE_MARGIN) + extra, eta: m.days[zone] }; });
+  const open = priced.filter((r) => !r.off), cheapest = [...open].sort((a, b) => a.total - b.total)[0]?.id, fastest = [...open].sort((a, b) => a.rank - b.rank)[0]?.id;
+  const rates = [...priced].sort((a, b) => +a.off - +b.off || (sort === "cheap" ? a.total - b.total : a.rank - b.rank)).map((r) => ({ ...r, tag: r.id === cheapest ? "Cheapest" : r.id === fastest ? "Fastest" : "" }));
   const chosen = rates.find((r) => r.id === pick && !r.off), matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 4) : sellers.slice(0, 3);
   const route = A && B ? `${A.city} → ${B.city}` : "", short = chosen ? chosen.total - s.op : 0;
 
@@ -74,7 +76,7 @@ export default function QuickBook() {
     if (missing) return s.say(missing + " to book.");
     setDone(true); s.sample("Book shipment");
   };
-  const reset = () => { setCust(null); setFind(""); setF(blank); setDims(false); setShown(false); setFilter("all"); setPick(""); setDoor({ pickup: true, delivery: true }); setAdd({ pack: false, floor: false, ins: false, cod: false }); setPk(noAddr); setDl(noAddr); setFromInvoice(false); setDone(false); };
+  const reset = () => { setCust(null); setFind(""); setF(blank); setDims(false); setShown(false); setFilter("all"); setSort("cheap"); setPick(""); setDoor({ pickup: true, delivery: true }); setAdd({ pack: false, floor: false, ins: false, cod: false }); setPk(noAddr); setDl(noAddr); setFromInvoice(false); setDone(false); };
 
   const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) => <button type="button" className={on ? "qb-chip on" : "qb-chip"} aria-pressed={on} onClick={onClick}>{children}</button>;
   const addr = (title: string, a: Addr, setA: (x: Addr) => void, extra?: React.ReactNode) => (
@@ -93,35 +95,18 @@ export default function QuickBook() {
   return (
     <section className="qb" aria-label="New booking">
       <div className="qb-head">
-        <div><h1>New booking</h1><p>Customer on call? Quote and book on this one screen.</p></div>
+        <div><h1>New booking</h1><p>Enter the shipment, pick a transporter, book. Same 3 steps as Compare Transporters.</p></div>
         <input ref={file} type="file" accept="application/pdf,image/*" hidden onChange={readInvoice} />
         <button type="button" className={fromInvoice ? "qb-upload ok" : "qb-upload"} onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={20} /> : <FileUp size={20} />}<span><b>{fromInvoice ? "Invoice read" : "Upload invoice"}</b><small>{fromInvoice ? "Route, addresses and products filled" : "PDF or photo — fills everything"}</small></span></button>
       </div>
 
-      <div className="qb-step tint">
-        <span className="qb-n">1</span><b className="qb-t">Customer</b>
-        {cust ? <><span className="qb-cust"><Check size={16} strokeWidth={3} />{cust.name} · {cust.mobile} · {cust.tag}</span><button type="button" className="qb-ghost" onClick={() => setCust(null)}>Change</button></> : <>
-          <input className="qb-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Mobile number or name" aria-label="Find customer" />
-          {matches.map((x) => <button type="button" key={x.id} className="qb-ghost" onClick={() => choose(x)}>{x.company}<small> · {x.city}</small></button>)}
-          {!matches.length && <small className="qb-note">No saved customer found.</small>}
-          <button type="button" className="qb-ghost blue" onClick={() => setAdding(!adding)}><UserPlus size={16} />New walk-in customer</button>
-          {adding && <div className="qb-new">
-            <label>Customer / business name<input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="e.g. Sharma Electricals" /></label>
-            <label>Mobile number<input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value })} inputMode="numeric" placeholder="10-digit mobile" /></label>
-            <label>GSTIN (optional)<input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value })} placeholder="For B2B invoice" /></label>
-            <button type="button" className="qb-solid" onClick={register}>Register &amp; select</button>
-          </div>}
-        </>}
-      </div>
-
       <form className="qb-step" onSubmit={(e) => { e.preventDefault(); check(); }}>
-        <span className="qb-n">2</span>
+        <span className="qb-n">1</span>
         <label className="grow2">Pickup — city or pincode<input value={f.from} onChange={set("from")} placeholder="Pune or 411001" />{A && <em><MapPin size={11} />{A.city}, {A.state}</em>}</label>
-        <label className="grow2">Delivery — city or pincode<input value={f.to} onChange={set("to")} placeholder="Ahmedabad or 380001" />{B && <em><MapPin size={11} />{B.city}, {B.state}</em>}</label>
-        <label>Boxes<input value={f.boxes} onChange={set("boxes")} inputMode="numeric" /></label>
-        <label>Weight (kg)<input value={f.kg} onChange={set("kg")} inputMode="decimal" placeholder="0" /></label>
-        <label>Invoice value (₹)<input value={f.value} onChange={set("value")} inputMode="numeric" placeholder="0" /></label>
-        <button className="qb-cta">Check rates <ArrowRight size={17} /></button>
+        <label className="grow2">Drop — city or pincode<input value={f.to} onChange={set("to")} placeholder="Ahmedabad or 380001" />{B && <em><MapPin size={11} />{B.city}, {B.state}</em>}</label>
+        <label>Total weight (kg)<input value={f.kg} onChange={set("kg")} inputMode="decimal" placeholder="0" /></label>
+        <label>No. of boxes<input value={f.boxes} onChange={set("boxes")} inputMode="numeric" /></label>
+        <button className="qb-cta">Compare transporters <ArrowRight size={17} /></button>
         <div className="qb-dims">
           <button type="button" className="qb-ghost" aria-pressed={dims} onClick={() => setDims(!dims)}>{dims ? "Hide box size" : "+ Add box size"}</button>
           {dims && (["l", "w", "h"] as const).map((k) => <label key={k}>{{ l: "Length", w: "Breadth", h: "Height" }[k]} (cm)<input value={f[k]} onChange={set(k)} inputMode="decimal" placeholder="0" /></label>)}
@@ -131,7 +116,8 @@ export default function QuickBook() {
 
       {shown && A && B && <div className="qb-block">
         <div className="qb-row">
-          <span className="qb-n">3</span><b className="qb-t grow">Compare &amp; book <small>· {route} · {bill} kg · all-inclusive prices</small></b>
+          <span className="qb-n">2</span><b className="qb-t grow">Pick a transporter <small>· {route} · {bill} kg · GST included</small></b>
+          <Chip on={sort === "cheap"} onClick={() => setSort("cheap")}>Cheapest</Chip><Chip on={sort === "fast"} onClick={() => setSort("fast")}>Fastest</Chip><span className="qb-sep" />
           {[["all", "All"], ...modes.map((m) => [m.id, m.label])].map(([id, l]) => <Chip key={id} on={filter === id} onClick={() => setFilter(id)}>{l}</Chip>)}
         </div>
         <div className="qb-opts">
@@ -149,8 +135,24 @@ export default function QuickBook() {
       </div>}
 
       {shown && chosen && !done && <div className="qb-block">
-        <div className="qb-row"><span className="qb-n">4</span><b className="qb-t grow">Addresses &amp; invoice</b>
+        <div className="qb-row"><span className="qb-n">3</span><b className="qb-t grow">Book <small>· customer, addresses and invoice</small></b>
           {fromInvoice ? <span className="qb-tag">Filled from invoice — please verify</span> : <button type="button" className="qb-ghost blue dashed" onClick={() => file.current?.click()}><FileUp size={16} />Upload invoice to auto-fill</button>}</div>
+      <div className="qb-step tint">
+        <b className="qb-t">Customer</b>
+        {cust ? <><span className="qb-cust"><Check size={16} strokeWidth={3} />{cust.name} · {cust.mobile} · {cust.tag}</span><button type="button" className="qb-ghost" onClick={() => setCust(null)}>Change</button></> : <>
+          <input className="qb-find" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Customer mobile number or name" aria-label="Find customer" />
+          {matches.map((x) => <button type="button" key={x.id} className="qb-ghost" onClick={() => choose(x)}>{x.company}<small> · {x.city}</small></button>)}
+          {!matches.length && <small className="qb-note">No saved customer found.</small>}
+          <button type="button" className="qb-ghost blue" onClick={() => setAdding(!adding)}><UserPlus size={16} />New walk-in customer</button>
+          {adding && <div className="qb-new">
+            <label>Customer / business name<input value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="e.g. Sharma Electricals" /></label>
+            <label>Mobile number<input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value })} inputMode="numeric" placeholder="10-digit mobile" /></label>
+            <label>GSTIN (optional)<input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value })} placeholder="For B2B invoice" /></label>
+            <button type="button" className="qb-solid" onClick={register}>Register &amp; select</button>
+          </div>}
+        </>}
+      </div>
+
         <div className="qb-three">
           {addr("Pickup address", pk, setPk)}
           {addr("Delivery address", dl, setDl)}
