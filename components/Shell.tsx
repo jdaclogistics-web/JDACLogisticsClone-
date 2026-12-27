@@ -1,0 +1,60 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ReactNode, useEffect, useState } from "react";
+import { BarChart3, Bell, ChevronDown, ChevronRight, Gauge, IdCard, Banknote, LogOut, Menu, Package, PiggyBank, Store as StoreIcon, Users, Wallet } from "lucide-react";
+import { brand, partner } from "@/lib/brand";
+import { nav, titles } from "@/lib/nav";
+import { money } from "@/lib/data";
+import { useStore } from "./Store";
+
+const icons: Record<string, typeof Package> = { box: Package, store: StoreIcon, cash: Banknote, users: Users, badge: IdCard, chart: BarChart3 };
+
+export function Purse({ big }: { big?: boolean }) {
+  const s = useStore();
+  return (
+    <div className={big ? "purse big" : "purse"}>
+      <Link href="/passbook" className="op"><Wallet size={big ? 22 : 17} /><span><small>Operational</small><b>{money(s.op)}</b></span></Link>
+      <Link href="/withdrawals" className="earn"><PiggyBank size={big ? 22 : 17} /><span><small>Earnings</small><b>{money(s.earn)}</b></span></Link>
+    </div>
+  );
+}
+
+export default function Shell({ children }: { children: ReactNode }) {
+  const path = usePathname(), slug = path.slice(1), s = useStore();
+  const current = nav.find((g) => g.items.some((i) => i[0] === slug))?.title;
+  const [open, setOpen] = useState<string | undefined>(current);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setOpen(current); setMenu(false); }, [path, current]);
+  return (
+    <div className="shell">
+      {menu && <div className="scrim" onClick={() => setMenu(false)} />}
+      <aside className={menu ? "side open" : "side"}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <Link href="/" className="brand"><img src="/logo.png" alt={brand.full} width={204} height={39} /></Link>
+        <nav aria-label="Main">
+          <Link href="/" className={path === "/" ? "top on" : "top"}><Gauge size={19} />Dashboard</Link>
+          {nav.map((g) => { const I = icons[g.icon], o = open === g.title; return (
+            <div key={g.title}>
+              <p className="sec">{g.title}</p>
+              <button className={o || current === g.title ? "top on" : "top"} aria-expanded={o} onClick={() => setOpen(o ? undefined : g.title)}><I size={19} />{g.title}{o ? <ChevronDown size={16} className="chev" /> : <ChevronRight size={16} className="chev" />}</button>
+              {o && <ul>{g.items.map(([k, l]) => <li key={k}><Link href={"/" + k} aria-current={slug === k ? "page" : undefined}>{l}</Link></li>)}</ul>}
+            </div>); })}
+        </nav>
+        <div className="me"><span className="avatar">{partner.initials}</span><div><b>{partner.name}</b><small>{partner.role} - {partner.city}</small></div><button aria-label="Log out" onClick={() => s.sample("Log out")}><LogOut size={17} /></button></div>
+      </aside>
+      <div className="main">
+        <header className="bar">
+          <button className="burger" aria-label="Menu" onClick={() => setMenu(true)}><Menu size={20} /></button>
+          <b className="bar-title">{titles[slug] ?? ""}</b>
+          <Purse />
+          <button className="bell" aria-label="Notifications" onClick={() => s.say("No new notifications.")}><Bell size={21} /><i>0</i></button>
+          <span className="who">{partner.name}</span>
+        </header>
+        <main>{children}</main>
+        <footer>2026 © Powered By <a href="#">{brand.studio}</a>. All Rights Reserved.</footer>
+      </div>
+      <div className="toast" role="status" aria-live="polite" data-on={!!s.toast}>{s.toast}</div>
+    </div>
+  );
+}
