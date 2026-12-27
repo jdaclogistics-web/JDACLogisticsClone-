@@ -26,6 +26,8 @@ const oneItem: Item[] = [{ name: "", qty: "1", hsn: "" }];
 const sampleItems: Item[] = [["Mango pickle jar 1 kg", "24", "2001"], ["Lemon pickle jar 500 g", "36", "2001"], ["Mixed pickle jar 1 kg", "12", "2001"], ["Garlic chutney 200 g", "48", "2103"], ["Papad pack 250 g", "40", "1905"], ["Gift hamper box", "6", "4819"]].map(([name, qty, hsn]) => ({ name, qty, hsn }));
 const noSvc = { cod: false, appt: false, pack: false };
 // Insurance: owner risk (no charge), carrier risk, or a third-party policy. Rates here are samples.
+// Franchise price control: the franchise may give up to 5% off or add up to 30% on the freight. The markup is the franchise's own extra earning.
+const MARKUP_MIN = -5, MARKUP_MAX = 30;
 const INS = { owner: "Owner", carrier: "Carrier", third: "Third party" } as const;
 // Freight mode. Default is pay after pickup; prepaid gets a discount; to-pay adds the to-pay charge from Other Charges Master (sample value here).
 const PAY = { prepaid: "Prepaid", later: "Pay after pickup", topay: "To pay" } as const, PREPAID_DISCOUNT = 0.05, TO_PAY_CHARGE = 50;
@@ -69,7 +71,7 @@ export default function QuickBook() {
   const [cust, setCust] = useState<Cust | null>(null), [find, setFind] = useState(""), [listOpen, setListOpen] = useState(false), [adding, setAdding] = useState(false), [hist, setHist] = useState(false), [nu, setNu] = useState({ name: "", mobile: "", a1: "", a2: "", gst: "" });
   const [from, setFrom] = useState<City | null>(null), [to, setTo] = useState<City | null>(null), [q, setQ] = useState("");
   const [sheet, setSheet] = useState<"" | "from" | "to" | "dims" | "svc">(""), [edit, setEdit] = useState<"" | "kg" | "boxes">("");
-  const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0), [ins, setIns] = useState<keyof typeof INS>("owner");
+  const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0), [ins, setIns] = useState<keyof typeof INS>("owner"), [markup, setMarkup] = useState(0);
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [qsel, setQsel] = useState<string[] | null>(null), [copied, setCopied] = useState("");
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -91,9 +93,9 @@ export default function QuickBook() {
   if (floors) mine.push([`Floor delivery · ${floors} × ₹${FLOOR_PER_KG}/kg`, FLOOR_PER_KG * bill * floors]);
   const fees = extras.reduce((n, x) => n + x[1], 0), own = mine.reduce((n, x) => n + x[1], 0);
   const all = carriers.filter((c) => c.mode !== "courier" || boxes === 1).map((c) => {
-    const m = modes.find((x) => x.id === c.mode)!, list = Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), off = pay === "prepaid" ? Math.round(list * PREPAID_DISCOUNT) : 0, freight = list - off;
-    const lines: [string, number][] = [["Base freight", freight / (1 + GST) + off], ...(off ? [[`Prepaid discount ${PREPAID_DISCOUNT * 100}%`, -off] as [string, number]] : []), ["GST 18% (included)", freight - freight / (1 + GST)], ...extras, ...mine];
-    return { ...c, icon: m.icon, color: m.color, label: m.label, total: freight + fees + own, earn: Math.round(freight * FRANCHISE_MARGIN) + own, margin: Math.round(freight * FRANCHISE_MARGIN), eta: c.days[zone], lines };
+    const m = modes.find((x) => x.id === c.mode)!, list = Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), up = Math.round((list * markup) / 100), off = pay === "prepaid" ? Math.round((list + up) * PREPAID_DISCOUNT) : 0, freight = list + up - off;
+    const lines: [string, number][] = [["Base freight", list / (1 + GST)], ["GST 18% (included)", list - list / (1 + GST)], ...(up ? [[`Your markup ${markup > 0 ? "+" : ""}${markup}%`, up] as [string, number]] : []), ...(off ? [[`Prepaid discount ${PREPAID_DISCOUNT * 100}%`, -off] as [string, number]] : []), ...extras, ...mine];
+    return { ...c, icon: m.icon, color: m.color, label: m.label, total: freight + fees + own, earn: Math.round(list * FRANCHISE_MARGIN) + up + own, eta: c.days[zone], lines };
   });
   const sorted = [...all].sort((a, b) => (sort === "cheap" ? a.total - b.total : a.rank - b.rank)), cheapest = [...all].sort((a, b) => a.total - b.total)[0]?.id;
   const shown = sorted.filter((r) => filter === "all" || r.mode === filter), chosen = all.find((r) => r.id === pick), ready = !!from && !!to && bill > 0;
@@ -156,7 +158,7 @@ export default function QuickBook() {
   const wa = (text: string) => `https://wa.me/${cust ? "91" + cust.mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`;
   const mail = (subject: string, text: string) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   const copy = (key: string, text: string) => { try { navigator.clipboard.writeText(text).catch(() => {}); } catch {} setCopied(key); setTimeout(() => setCopied(""), 1800); };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); };
   const item = (i: number, patch: Partial<Item>) => setItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -316,7 +318,8 @@ export default function QuickBook() {
 
         <div className="nb-right">
         <aside className="nb-prices" aria-label="Prices">
-          <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from 100+ transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>{ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
+          <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from 100+ transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>{ready && <label className={markup ? "nb-markup on" : "nb-markup"}><span>Your markup <b>{markup > 0 ? "+" : ""}{markup}%</b></span><input type="range" min={MARKUP_MIN} max={MARKUP_MAX} step={1} value={markup} onChange={(e) => setMarkup(+e.target.value)} aria-label={`Markup from ${MARKUP_MIN}% to ${MARKUP_MAX}%`} />{markup !== 0 && <button type="button" aria-label="Reset markup" onClick={() => setMarkup(0)}><X size={13} /></button>}</label>}
+            {ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
             {chosen && !done ? <button type="button" className="nb-quote" onClick={() => { setPick(""); setStage(""); }}>Change transporter</button> : <Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} />}</div>
           {ready && quote && <div className="nb-qbar" role="toolbar" aria-label="Quotation">
             <b>{quoted.length ? `${quoted.length} selected` : "Tick transporters below"}</b>
@@ -335,7 +338,7 @@ export default function QuickBook() {
               <div className="act">{quote ? <button type="button" role="checkbox" aria-checked={qIds.includes(r.id)} className={qIds.includes(r.id) ? "nb-tick on" : "nb-tick"} onClick={() => qToggle(r.id)}>{qIds.includes(r.id) ? <><Check size={14} strokeWidth={3} />Added</> : "+ Quote"}</button> : <button type="button" className="nb-book" onClick={() => book(r.id)}>{chosen?.id === r.id ? "Selected ✓" : "Book ›"}</button>}<button type="button" className="brk" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? "" : r.id)}>Breakup <ChevronDown size={12} /></button></div></div>
             {open === r.id && <ul className="brkup">{r.lines.map(([l, v]) => <li key={l}><span>{l}</span><b>{v < 0 ? "− " + rupee(-v) : rupee(v)}</b></li>)}
               <li className="tot"><span>Total · customer pays</span><b>{rupee(r.total)}</b></li>
-              <li className="earn"><span>You earn · {FRANCHISE_MARGIN * 100}% of freight{own ? " + packaging / floor" : ""}</span><b>{rupee(r.earn)}</b></li></ul>}
+              <li className="earn"><span>You earn · {FRANCHISE_MARGIN * 100}% of freight{markup ? (markup > 0 ? " + markup" : " − discount") : ""}{own ? " + packaging / floor" : ""}</span><b>{rupee(r.earn)}</b></li></ul>}
           </div>)}</div>}
           {ready && !shown.length && !chosen && <div className="nb-empty"><b>No {modes.find((m) => m.id === filter)?.label} price for this shipment</b><p>Try All, or change the number of boxes.</p></div>}
         </aside>
@@ -386,7 +389,7 @@ export default function QuickBook() {
 
         {done && chosen && <div className="nb-done" role="status">
           <span><Check size={22} strokeWidth={3} /></span>
-          <div className="grow"><b>Booking confirmed</b><small>{chosen.name} · {route} · {rupee(chosen.total)} · {paid}</small><small>AWB and label are generated here</small></div>
+          <div className="grow"><b>Booking confirmed</b><small>{chosen.name} · {route} · {rupee(chosen.total)} · {paid}</small><small>AWB and label are generated here · {cust?.name} sees this booking and its invoice in their own panel (login: {cust?.mobile})</small></div>
           <button type="button" className="nb-ghost" onClick={() => s.sample("Print label")}><Printer size={15} />Print label</button>
           <button type="button" className="nb-ghost" onClick={() => s.sample("Send on WhatsApp")}><Send size={15} />Send on WhatsApp</button>
           <button type="button" className="nb-orange" onClick={reset}>New booking</button>
