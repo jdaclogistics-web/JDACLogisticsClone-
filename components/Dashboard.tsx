@@ -1,26 +1,23 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Bus, Plane, TrainFront, Check, ChevronRight, ClipboardList, Copy, MapPin, Send, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck } from "lucide-react";
+import { ArrowRight, Bus, Plane, TrainFront, Check, ChevronRight, ClipboardList, Copy, MapPin, Send, CircleCheck, IndianRupee, Package, Plus, TriangleAlert, Truck, PackageCheck, Users } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { allPast } from "@/lib/samples";
+import { ndrSeed } from "@/lib/desk";
 import { transporters } from "@/lib/transporters";
 import PickupDesk from "./PickupDesk";
 import { FRANCHISE_MARGIN, modes } from "./QuickBook";
 
 // The dashboard only reports: numbers for the chosen period, pickups, follow-ups and a quick rate check.
 // Booking lives on its own page, opened with the New booking button. All figures are samples until the API is connected.
-const periods = ["Today", "Yesterday", "This week", "This month"], versus = ["vs yesterday", "vs day before", "vs last week", "vs last month"];
-const kpis = [
-  { label: "Booked", icon: Package, tone: "blue", n: [5, 5, 31, 128], d: [0, 25, 12, 9], to: "/all-orders?status=New" },
-  { label: "Picked up", icon: PackageCheck, tone: "green", n: [2, 4, 27, 119], d: [-50, 33, 8, 11], to: "/pickup-requests" },
-  { label: "In transit", icon: Truck, tone: "amber", n: [9, 8, 14, 22], d: [13, 0, 17, 5], to: "/all-orders?status=In%20Transit" },
-  { label: "Delivered", icon: CircleCheck, tone: "green", n: [4, 6, 21, 97], d: [-33, 20, 5, 14], to: "/all-orders?status=Delivered" },
-  { label: "NDR", icon: TriangleAlert, tone: "red", n: [1, 0, 2, 5], d: [0, 0, 0, -17], to: "/ndr-orders", bad: true },
-];
-// Booking revenue = what customers paid for bookings in the period (GST included). Earned = the franchise's 1% share of it.
-const revenue = { n: [23000, 17750, 123250, 515000], d: [30, 4, 15, 12] };
-const journey: [string, string, number[], typeof Package][] = [["Booked", "#23408e", [5, 5, 31, 128], Package], ["Manifested", "#3b82f6", [3, 5, 29, 124], ClipboardList], ["In transit", "#f05a25", [9, 8, 14, 22], Truck], ["Out for delivery", "#b26a00", [2, 3, 6, 9], MapPin], ["Delivered", "#0b7a55", [4, 6, 21, 97], CircleCheck]];
+const periods = ["Today", "Yesterday", "This week", "This month", "Custom"], versus = ["vs yesterday", "vs day before", "vs previous 7 days", "vs last month", "vs the period before"];
+// Figures are counted from the franchise's own bookings (sample orders until the API is connected), for the chosen period and customer.
+const DAY = 86400000, NOW = Date.UTC(2026, 11, 27), iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const stageOf = (o: (typeof allPast)[number], i: number) => (o.status === "Booked" ? (i % 2 ? "Pending Pickup" : "New") : o.status === "In transit" ? (i % 3 === 0 ? "Out For Delivery" : "In Transit") : o.status === "Returned" ? "RTO Delivered" : "Delivered");
+const rowsAll = allPast.map((o, i) => ({ o, stage: stageOf(o, i) })), ndrAwb = new Set(ndrSeed.map((r) => r.o.awb));
+const stages: [string, string, string, typeof Package][] = [["Booked", "New", "#23408e", Package], ["Pending pickup", "Pending Pickup", "#3b82f6", ClipboardList], ["In transit", "In Transit", "#f05a25", Truck], ["Out for delivery", "Out For Delivery", "#b26a00", MapPin], ["Delivered", "Delivered", "#0b7a55", CircleCheck]];
+const pct = (now: number, was: number) => (was ? Math.round(((now - was) / was) * 100) : now ? 100 : 0);
 const rupee = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 function TransporterIds() {
@@ -71,40 +68,67 @@ function Promo() {
     </div>
   );
 }
-function LatestOrders() {
+function LatestOrders({ cust }: { cust: string }) {
+  const list = allPast.filter((o) => !cust || o.cust === cust).slice(0, 8);
   return (
     <section className="db-card">
-      <header><div><h2>Latest orders</h2><p>Newest bookings across all customers</p></div><Link href="/all-orders" className="db-link">All orders <ArrowRight size={13} /></Link></header>
-      <ul className="db-orders">{allPast.slice(0, 8).map((o) => { const m = modes.find((x) => x.label === o.mode) ?? modes[0]; return <li key={o.awb} style={{ borderLeftColor: m.color }}>
+      <header><div><h2>Latest orders</h2><p>{cust ? "Newest bookings of " + cust : "Newest bookings across all customers"}</p></div><Link href={"/all-orders" + (cust ? "?q=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
+      <ul className="db-orders">{list.map((o) => { const m = modes.find((x) => x.label === o.mode) ?? modes[0]; return <li key={o.awb} style={{ borderLeftColor: m.color }}>
         <span className="ic" style={{ color: m.color }}><m.icon size={16} aria-hidden="true" /></span>
         <span className="grow"><b>{o.no} · {o.cust}</b><small>{o.from.city} → {o.to.city} · {o.kg} kg · {o.boxes} {o.boxes === 1 ? "box" : "boxes"} · {o.carrier}</small></span>
         <span className="amt"><b>{rupee(o.amount)}</b><small>{o.date}</small></span>
-        <i className={"st " + o.status.toLowerCase().replace(" ", "")}>{o.status}</i></li>; })}</ul>
+        <i className={"st " + o.status.toLowerCase().replace(" ", "")}>{o.status}</i></li>; })}
+        {!list.length && <li className="none">No booking yet for this customer.</li>}</ul>
     </section>
   );
 }
 
 export default function Dashboard() {
-  const [p, setP] = useState(0), top = Math.max(...journey.map((j) => j[2][p]), 1);
+  const [p, setP] = useState(0), [cust, setCust] = useState(""), [d1, setD1] = useState(iso(NOW - 29 * DAY)), [d2, setD2] = useState(iso(NOW));
+  const c1 = Date.parse(d1) || NOW, c2 = Math.max(c1, Date.parse(d2) || NOW);
+  const [from, to] = p === 0 ? [NOW, NOW + DAY] : p === 1 ? [NOW - DAY, NOW] : p === 2 ? [NOW - 6 * DAY, NOW + DAY] : p === 3 ? [Date.UTC(2026, 11, 1), NOW + DAY] : [c1, c2 + DAY];
+  const [pf, pt] = p === 3 ? [Date.UTC(2026, 10, 1), Date.UTC(2026, 11, 1)] : [from - (to - from), from];
+  const label = p === 4 ? `${new Date(c1).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} to ${new Date(c2).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : periods[p];
+  const inRange = (a: number, b: number, who = cust) => rowsAll.filter((r) => r.o.ts >= a && r.o.ts < b && (!who || r.o.cust === who));
+  const sum = (rows: typeof rowsAll) => ({ booked: rows.length, picked: rows.filter((r) => r.o.status !== "Booked").length, transit: rows.filter((r) => r.o.status === "In transit").length, delivered: rows.filter((r) => r.o.status === "Delivered").length, ndr: rows.filter((r) => ndrAwb.has(r.o.awb)).length, rev: rows.reduce((n, r) => n + r.o.amount, 0) });
+  const rows = inRange(from, to), now = sum(rows), was = sum(inRange(pf, pt));
+  const q = cust ? "&q=" + encodeURIComponent(cust) : "";
+  const kpis = [
+    { label: "Booked", icon: Package, tone: "blue", n: now.booked, d: pct(now.booked, was.booked), to: "/all-orders" + (cust ? "?q=" + encodeURIComponent(cust) : ""), bad: false },
+    { label: "Picked up", icon: PackageCheck, tone: "green", n: now.picked, d: pct(now.picked, was.picked), to: "/pickup-requests", bad: false },
+    { label: "In transit", icon: Truck, tone: "amber", n: now.transit, d: pct(now.transit, was.transit), to: "/all-orders?status=In%20Transit" + q, bad: false },
+    { label: "Delivered", icon: CircleCheck, tone: "green", n: now.delivered, d: pct(now.delivered, was.delivered), to: "/all-orders?status=Delivered" + q, bad: false },
+    { label: "NDR", icon: TriangleAlert, tone: "red", n: now.ndr, d: pct(now.ndr, was.ndr), to: "/ndr-orders", bad: true },
+  ];
+  const journey = stages.map(([l, st, c, I]) => ({ l, st, c, I, n: rows.filter((r) => r.stage === st).length })), top = Math.max(...journey.map((j) => j.n), 1), revD = pct(now.rev, was.rev);
+  // Customers of this franchise with their bookings in the chosen period, busiest first.
+  const names = Array.from(new Set(allPast.map((o) => o.cust))), per = names.map((n) => ({ n, c: inRange(from, to, n).length })).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n)), active = per.filter((x) => x.c).length;
   return (
     <div className="db">
       <div className="db-head">
-        <div><small>Dashboard</small><h1>{partner.name}</h1><p>JDAC Franchise {partner.city} · {periods[p]}</p></div>
+        <div><small>Dashboard</small><h1>{partner.name}</h1><p>JDAC Franchise {partner.city} · {label}{cust ? " · " + cust : ""}</p></div>
         <div className="db-seg" role="group" aria-label="Period">{periods.map((x, i) => <button type="button" key={x} className={i === p ? "on" : ""} aria-pressed={i === p} onClick={() => setP(i)}>{x}</button>)}</div>
         <Link href="/create-order" className="db-new"><Plus size={18} strokeWidth={2.6} />New booking · Check freight</Link>
+        <div className="db-filter">
+          <label className={cust ? "cu on" : "cu"}><Users size={15} /><select value={cust} onChange={(e) => setCust(e.target.value)} aria-label="Customer">
+            <option value="">All customers · {names.length} ({active} booked in this period)</option>
+            {per.map((x) => <option key={x.n} value={x.n}>{x.n} · {x.c} {x.c === 1 ? "booking" : "bookings"}</option>)}</select></label>
+          {cust && <button type="button" className="clr" onClick={() => setCust("")}>Show all customers</button>}
+          {p === 4 && <span className="dates"><label>From<input type="date" value={d1} max={d2} onChange={(e) => setD1(e.target.value)} /></label><label>To<input type="date" value={d2} min={d1} max={iso(NOW)} onChange={(e) => setD2(e.target.value)} /></label></span>}
+        </div>
       </div>
       <div className="db-kpis">
-        <Link href="/passbook" className="db-rev"><div><small>Booking revenue · {periods[p]}</small><b>{rupee(revenue.n[p])}</b><i>{revenue.d[p] > 0 ? "+" : ""}{revenue.d[p]}% {versus[p]}</i></div>
-          <div className="prev"><small>{["Yesterday", "Day before", "Last week", "Last month"][p]}</small><strong>{rupee(revenue.n[p] / (1 + revenue.d[p] / 100))}</strong></div>
-          <p><span><IndianRupee size={12} />You earned ({FRANCHISE_MARGIN * 100}%) <strong>{rupee(revenue.n[p] * FRANCHISE_MARGIN)}</strong></span><span>{kpis[0].n[p]} bookings</span><span>Avg {rupee(revenue.n[p] / Math.max(1, kpis[0].n[p]))} per booking</span></p></Link>
-        {kpis.map((k) => { const d = k.d[p], good = k.bad ? d <= 0 : d >= 0; return <Link href={k.to} key={k.label} className="db-kpi"><span className={"ico " + k.tone}><k.icon size={17} /></span><b>{k.n[p]}</b><small>{k.label}</small><i className={d === 0 ? "" : good ? "up" : "down"}>{d === 0 ? "No change" : `${d > 0 ? "+" : ""}${d}%`} {versus[p]}</i></Link>; })}</div>
+        <Link href="/passbook" className="db-rev"><div><small>Booking revenue · {label}</small><b>{rupee(now.rev)}</b><i>{revD > 0 ? "+" : ""}{revD}% {versus[p]}</i></div>
+          <div className="prev"><small>{["Yesterday", "Day before", "Previous 7 days", "Last month", "Period before"][p]}</small><strong>{rupee(was.rev)}</strong></div>
+          <p><span><IndianRupee size={12} />You earned ({FRANCHISE_MARGIN * 100}%) <strong>{rupee(now.rev * FRANCHISE_MARGIN)}</strong></span><span>{now.booked} bookings</span><span>Avg {rupee(now.rev / Math.max(1, now.booked))} per booking</span></p></Link>
+        {kpis.map((k) => { const d = k.d, good = k.bad ? d <= 0 : d >= 0; return <Link href={k.to} key={k.label} className="db-kpi"><span className={"ico " + k.tone}><k.icon size={17} /></span><b>{k.n}</b><small>{k.label}</small><i className={d === 0 ? "" : good ? "up" : "down"}>{d === 0 ? "No change" : `${d > 0 ? "+" : ""}${d}%`} {versus[p]}</i></Link>; })}</div>
       <section className="db-card db-flow" aria-label="Shipment journey">
-        <header><div><h2>Shipment journey</h2><p>{periods[p]} · tap a stage to open those orders</p></div><Link href="/all-orders" className="db-link">All orders <ArrowRight size={13} /></Link></header>
-        <ol>{journey.map(([l, c, v, I], i) => <li key={l}><Link href={"/all-orders?status=" + encodeURIComponent(["New", "Pending Pickup", "In Transit", "Out For Delivery", "Delivered"][i])} style={{ color: c }}><span className="ic"><I size={17} /></span><b>{v[p]}</b><small>{l}</small><i><em style={{ width: Math.max(6, (v[p] / top) * 100) + "%" }} /></i></Link>{i < journey.length - 1 && <ChevronRight size={16} className="arr" aria-hidden="true" />}</li>)}</ol>
+        <header><div><h2>Shipment journey</h2><p>{label}{cust ? " · " + cust : ""} · tap a stage to open those orders</p></div><Link href={"/all-orders" + (cust ? "?q=" + encodeURIComponent(cust) : "")} className="db-link">All orders <ArrowRight size={13} /></Link></header>
+        <ol>{journey.map((j, i) => <li key={j.l}><Link href={"/all-orders?status=" + encodeURIComponent(j.st) + q} style={{ color: j.c }}><span className="ic"><j.I size={17} /></span><b>{j.n}</b><small>{j.l}</small><i><em style={{ width: Math.max(6, (j.n / top) * 100) + "%" }} /></i></Link>{i < journey.length - 1 && <ChevronRight size={16} className="arr" aria-hidden="true" />}</li>)}</ol>
       </section>
-      <PickupDesk aside={<Promo />} />
+      <PickupDesk aside={<Promo />} cust={cust} />
       <div className="db-two">
-        <LatestOrders />
+        <LatestOrders cust={cust} />
         <TransporterIds />
       </div>
       <Volumetric />

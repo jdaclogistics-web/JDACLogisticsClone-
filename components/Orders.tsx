@@ -17,7 +17,7 @@ export default function Orders() {
   const s = useStore();
   const [type, setType] = useState("ALL"), [mode, setMode] = useState("ALL"), [status, setStatus] = useState("New"), [q, setQ] = useState("");
   // Opened from the dashboard or the header search: /all-orders?status=In%20Transit or ?q=AWB
-  useEffect(() => { const u = new URLSearchParams(window.location.search), st = u.get("status"), find = u.get("q"); if (st) setStatus(st); if (find) { setQ(find); setStatus("All"); } }, []);
+  useEffect(() => { const u = new URLSearchParams(window.location.search), st = u.get("status"), find = u.get("q"); if (st) setStatus(st); if (find) { setQ(find); if (!st) setStatus("All"); } }, []);
   const term = q.trim().toLowerCase().replace(/^#/, "");
   const found = orders.filter((o) => (type === "ALL" || o.type === type) && (mode === "ALL" || o.mode.toUpperCase() === mode || (mode === "TRAIN" && o.mode === "Rail")) && (status === "All" || o.stage === status)
     && [o.no, o.awb, o.cust, o.mobile, o.to.label, o.to.name, o.to.phone, o.from.city, o.to.city].join(" ").toLowerCase().includes(term)), rows = found.slice(0, 25);

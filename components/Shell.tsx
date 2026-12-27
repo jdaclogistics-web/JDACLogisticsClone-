@@ -25,13 +25,13 @@ export default function Shell({ children }: { children: ReactNode }) {
   const raw = usePathname(), path = raw.length > 1 ? raw.replace(/\/$/, "") : raw, slug = path.slice(1), at = parents[slug] ?? slug, s = useStore();
   const current = nav.find((g) => g.items.some((i) => i[0] === at))?.title;
   const [open, setOpen] = useState<string | undefined>(current);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(false), [acct, setAcct] = useState(false);
   // Desktop only: collapse the side menu to an icon rail so the page gets the full width. Remembered per browser.
   const [mini, setMini] = useState(false);
   useEffect(() => { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} }, []);
   const rail = (v: boolean) => { setMini(v); try { localStorage.setItem("jdac-menu", v ? "mini" : "full"); } catch {} };
   // On every page except the dashboard the menu folds to the icon rail by itself, so the page gets the full width.
-  useEffect(() => { setOpen(current); setMenu(false); if (path !== "/") setMini(true); else { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} } }, [path, current]);
+  useEffect(() => { setOpen(current); setMenu(false); setAcct(false); if (path !== "/") setMini(true); else { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} } }, [path, current]);
   // The public tracking page is shown without the panel menu or header.
   if (path === "/track") return <>{children}</>;
   return (
@@ -44,12 +44,11 @@ export default function Shell({ children }: { children: ReactNode }) {
           <Link href="/" title="Dashboard" className={path === "/" ? "top on" : "top"}><Gauge size={19} />Dashboard</Link>
           {nav.map((g) => { const I = icons[g.icon], o = open === g.title; return (
             <div key={g.title}>
-              <p className="sec">{g.title}</p>
               <button className={o || current === g.title ? "top on" : "top"} aria-expanded={o} title={g.title} onClick={() => { if (mini) { rail(false); setOpen(g.title); } else setOpen(o ? undefined : g.title); }}><I size={19} />{g.title}{o ? <ChevronDown size={16} className="chev" /> : <ChevronRight size={16} className="chev" />}</button>
               {o && <ul>{g.items.map(([k, l]) => <li key={k}><Link href={"/" + k} aria-current={at === k ? "page" : undefined}>{l}</Link></li>)}</ul>}
             </div>); })}
         </nav>
-        <div className="me"><span className="avatar">{partner.initials}</span><div><b>{partner.name}</b><small>{partner.role} - {partner.city}</small></div><button aria-label="Log out" onClick={() => s.sample("Log out")}><LogOut size={17} /></button></div>
+        <div className="me"><button type="button" className="avatar" aria-label="Account" title="Account and log out" onClick={() => setAcct(true)}>{partner.initials}</button><div><b>{partner.name}</b><small>{partner.role} - {partner.city}</small></div><button aria-label="Log out" onClick={() => s.sample("Log out")}><LogOut size={17} /></button></div>
       </aside>
       <div className="main">
         <header className="bar">
@@ -59,7 +58,18 @@ export default function Shell({ children }: { children: ReactNode }) {
           <TrackSearch />
           <Purse />
           <button className="bell" aria-label="Notifications" onClick={() => s.say("No new notifications.")}><Bell size={21} /><i>0</i></button>
-          <span className="who">{partner.name}</span>
+          <div className="acct">
+            <button type="button" className="acct-btn" aria-haspopup="menu" aria-expanded={acct} onClick={() => setAcct(!acct)}><span className="avatar">{partner.initials}</span><span className="nm">{partner.name}</span><ChevronDown size={15} /></button>
+            {acct && <><div className="acct-scrim" onClick={() => setAcct(false)} /><div className="acct-menu" role="menu">
+              <div className="hd"><span className="avatar">{partner.initials}</span><div><b>{partner.name}</b><small>{partner.role} · {partner.city}</small><small>ID {partner.id}</small></div></div>
+              <Link href="/passbook" role="menuitem"><Wallet size={16} />Operational wallet<b>{money(s.op)}</b></Link>
+              <Link href="/withdrawals" role="menuitem"><PiggyBank size={16} />Earnings<b>{money(s.earn)}</b></Link>
+              <Link href="/onboarding-settings" role="menuitem"><Banknote size={16} />Bank details</Link>
+              <Link href="/staff" role="menuitem"><Users size={16} />Staff and roles</Link>
+              <Link href="/support-tickets" role="menuitem"><IdCard size={16} />Support</Link>
+              <button type="button" role="menuitem" className="out" onClick={() => { setAcct(false); s.sample("Log out"); }}><LogOut size={16} />Log out</button>
+            </div></>}
+          </div>
         </header>
         <main>{children}</main>
         <footer>2026 © Powered By <a href="#">{brand.studio}</a>. All Rights Reserved.</footer>

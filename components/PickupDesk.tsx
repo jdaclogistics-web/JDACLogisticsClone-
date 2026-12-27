@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarClock, Check, ChevronDown, Download, FileText, IndianRupee, Mail, MessageCircle, Phone, Send, TriangleAlert, Truck } from "lucide-react";
+import { Banknote, CalendarClock, Check, ChevronDown, ChevronRight, Download, FileText, IndianRupee, Mail, MessageCircle, Phone, Send, TriangleAlert, Truck } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { sellers } from "@/lib/data";
 import { codByCustomer } from "@/lib/cod";
 import { ageText, bucketOf, buckets, morningReport } from "@/lib/morningReport";
 import { pendingSeed, pickupTotals, type Pending } from "@/lib/pickups";
+import { allPast } from "@/lib/samples";
 import { dueByCustomer, dueMessage, ndrSeed, rupee as inr, weightSeed } from "@/lib/desk";
 import Modal from "./Modal";
 import { useBase } from "@/lib/useBase";
@@ -21,7 +22,7 @@ const rupee = (n: number) => "₹" + n.toLocaleString("en-IN");
 const wa = (mobile: string, text: string) => `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}`;
 const KEY = "jdac-morning-report";
 
-export default function PickupDesk({ aside }: { aside?: ReactNode }) {
+export default function PickupDesk({ aside, cust = "" }: { aside?: ReactNode; cust?: string }) {
   const base = useBase();
   const [list, setList] = useState(seed), [filter, setFilter] = useState(-1), [open, setOpen] = useState(""), [tab, setTab] = useState(0), [mail, setMail] = useState(false);
   const [set, setSet] = useState({ on: true, time: "8:00 AM", email: "", whatsapp: true });
@@ -29,12 +30,14 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
   const save = (v: typeof set) => { setSet(v); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
   const patch = (no: string, v: Partial<Pick>) => setList((l) => l.map((p) => (p.no === no ? { ...p, ...v } : p)));
 
-  const waiting = list, picked = pickupTotals.done, total = waiting.length + picked, pct = Math.round((picked / total) * 100);
+  const mine = (name: string) => !cust || name === cust, dues = dueByCustomer.filter((x) => mine(x.c.company));
+  const waiting = list.filter((p) => mine(sellers[p.s].company)), picked = cust ? allPast.filter((o) => o.cust === cust && o.status !== "Booked").length : pickupTotals.done, total = waiting.length + picked, pct = Math.round((picked / Math.max(1, total)) * 100);
   const counts = buckets.map((_, i) => waiting.filter((p) => bucketOf(p.age) === i).length);
   const shown = waiting.filter((p) => filter < 0 || bucketOf(p.age) === filter).sort((a, b) => b.age - a.age);
   const noEway = waiting.filter((p) => !p.eway);
-  const ndrOpen = ndrSeed.filter((r) => r.state === "Need action" || r.state === "Return advised"), wtOpen = weightSeed.filter((r) => r.state === "New" || r.state === "Customer informed");
-  const tabs = [["Pending payments", dueByCustomer.length, IndianRupee], ["NDR", ndrOpen.length, Truck], ["Weight", wtOpen.length, TriangleAlert], ["COD", cods.length, Banknote], ["E-way bills", noEway.length, FileText]] as const;
+  const ndrOpen = ndrSeed.filter((r) => mine(r.o.cust)).filter((r) => r.state === "Need action" || r.state === "Return advised"), wtOpen = weightSeed.filter((r) => mine(r.o.cust)).filter((r) => r.state === "New" || r.state === "Customer informed");
+  const dueTotal = dues.reduce((n, x) => n + x.due, 0);
+  const tabs = [["NDR", ndrOpen.length, Truck], ["Weight", wtOpen.length, TriangleAlert], ["COD", cods.length, Banknote], ["E-way bills", noEway.length, FileText]] as const;
 
   const report = useMemo(() => {
     if (!mail) return null;
@@ -51,10 +54,10 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
     <div className="pd">
       <section className="pd-card">
         <header>
-          <div><h2>Pickups</h2><p>{total} booked in all · the transporter marks a pickup as done</p></div>
-          <button type="button" className="pd-mailbtn" onClick={() => setMail(true)}><Mail size={15} />Morning report<i className={set.on ? "on" : ""}>{set.on ? set.time : "Off"}</i></button>
+          <div><h2>Pickups</h2><p><b className="ok">{picked} picked up</b> · <b className="warn">{waiting.length} pending</b> · the transporter marks a pickup as done</p></div>
+          <Link href="/pickup-requests" className="pd-mailbtn">All pickups<ChevronRight size={15} /></Link>
+          <button type="button" className="pd-mailbtn" onClick={() => setMail(true)}><Mail size={15} /><span className="lbl">Morning report</span><i className={set.on ? "on" : ""}>{set.on ? set.time : "Off"}</i></button>
         </header>
-        <Link href="/pickup-requests" className="pd-sum"><span><b className="ok">{picked}</b><small>Picked up</small></span><span><b className="warn">{waiting.length}</b><small>Pending</small></span><span className="bar" role="img" aria-label={`${pct}% of pickups done`}><i style={{ width: pct + "%" }} /></span><em>See all pickups</em></Link>
         <div className="pd-ages">
           <button type="button" className={filter < 0 ? "on" : ""} onClick={() => setFilter(-1)}><b>{waiting.length}</b><small>All pending</small></button>
           {buckets.map((b, i) => <button type="button" key={b.label} className={filter === i ? "on" : ""} style={{ color: counts[i] ? b.tone : undefined }} onClick={() => setFilter(filter === i ? -1 : i)}><b>{counts[i]}</b><small>{b.label}</small></button>)}
@@ -64,7 +67,7 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
             <li key={p.no}>
               <div className="row">
                 <span className="age" style={{ color: b.tone, borderColor: b.tone }}><b>{p.age === 0 ? "New" : p.age + "d"}</b><small>{p.day}</small></span>
-                <span className="pwho"><b>{p.no} · {c.user}</b><small>{p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.mode}{!p.eway && <em>No e-way bill</em>}</small></span>
+                <span className="pwho"><b>{p.no} · {c.company}<i>Customer</i></b><small>{c.contact} · {c.mobile}</small><small>Pickup {p.from} → {p.to} · {p.kg} kg · {p.boxes} {p.boxes === 1 ? "box" : "boxes"} · {p.mode}{!p.eway && <em>No e-way bill</em>}</small></span>
                 <a className="ib" href={"tel:+91" + c.mobile} aria-label={"Call " + c.contact}><Phone size={15} /></a>
                 <a className="ib wag" target="_blank" rel="noreferrer" aria-label={"WhatsApp " + c.contact} href={wa(c.mobile, `Namaste ${c.contact}, your JDAC pickup ${p.no} (${p.from} to ${p.to}, ${p.kg} kg) is planned for ${p.day.toLowerCase()}. Please keep the boxes packed and the invoice ready${p.eway ? "" : ", and share the e-way bill number"}. Thank you.`)}><MessageCircle size={15} /></a>
                 <span className="wait">{p.carrier}</span>
@@ -82,17 +85,22 @@ export default function PickupDesk({ aside }: { aside?: ReactNode }) {
 
       <div className="pd-side">
       <section className="pd-card">
-        <header><div><h2>Follow-ups</h2><p>Payments, failed deliveries and weight differences that need you</p></div></header>
+        <header><div><h2>Pending payments</h2><p><b className="warn">{inr(dueTotal)}</b> from {dues.length} {dues.length === 1 ? "customer" : "customers"} · picked up, not paid yet</p></div>
+          <Link href="/billing-invoice-report" className="pd-mailbtn">See all<ChevronRight size={15} /></Link></header>
+        {dues.length ? <ul className="pp-list">
+          {dues.slice(0, 6).map((x) => <li key={x.c.id}><span className="pwho"><b>{x.c.company}</b><small>{x.rows.length} {x.rows.length === 1 ? "booking" : "bookings"} · <em className={x.oldest > 7 ? "late" : ""}>oldest {x.oldest} {x.oldest === 1 ? "day" : "days"}</em> · {x.c.mobile}</small></span><span className="amt">{inr(x.due)}</span>
+            <a className="done wag" target="_blank" rel="noreferrer" aria-label={"Send payment link to " + x.c.company} href={wa(x.c.mobile, dueMessage(x, base))}><Send size={13} />Send link</a></li>)}
+        </ul> : <p className="pp-none">No payment is pending. Every picked-up booking is paid.</p>}
+      </section>
+      <section className="pd-card">
+        <header><div><h2>Follow-ups</h2><p>Failed deliveries, weight differences, COD and e-way bills that need you</p></div></header>
         <div className="pd-tabs">{tabs.map(([l, n, I], i) => <button type="button" key={l} className={tab === i ? "on" : ""} onClick={() => setTab(i)}><I size={14} />{l}<i>{n}</i></button>)}</div>
         <ul className="pd-list small">
-          {tab === 0 && dueByCustomer.slice(0, 5).map((x) => <li key={x.c.id}><div className="row"><span className="pwho"><b>{x.c.company} · {inr(x.due)}</b><small>{x.rows.length} pay-after-pickup {x.rows.length === 1 ? "booking" : "bookings"} not paid · oldest {x.oldest} days · {x.c.mobile}</small></span>
-            <a className="done wag" target="_blank" rel="noreferrer" href={wa(x.c.mobile, dueMessage(x, base))}><Send size={13} />Send payment link</a></div></li>)}
-          {tab === 0 && <li className="empty sum">{inr(dueByCustomer.reduce((n, x) => n + x.due, 0))} pending from {dueByCustomer.length} customers · <Link href="/billing-invoice-report">see all</Link></li>}
-          {tab === 1 && (ndrOpen.length ? ndrOpen.map((r) => <li key={r.o.awb}><div className="row"><span className="pwho"><b>{r.o.no} · {r.o.cust}</b><small>{r.reason} · {r.attempts} {r.attempts === 1 ? "attempt" : "attempts"} · to {r.o.to.label}, {r.o.to.city} · call {r.o.mobile}</small></span><Link href="/ndr-orders" className="done">Act</Link></div></li>) : <li className="empty">No failed delivery needs you.</li>)}
-          {tab === 2 && (wtOpen.length ? wtOpen.map((r) => <li key={r.o.awb}><div className="row"><span className="pwho"><b>{r.o.no} · {r.o.cust} · {inr(r.extra)}</b><small>{r.applied} kg booked, {r.charged} kg charged (+{r.charged - r.applied} kg) · {r.state === "New" ? "tell the customer" : "payment awaited"} · {r.o.mobile}</small></span><Link href="/weight-discrepancies" className="done">Open</Link></div></li>) : <li className="empty">No weight difference is open.</li>)}
-          {tab === 3 && cods.map((x) => <li key={x.c.id}><div className="row"><span className="pwho"><b>{x.c.user} · {rupee(x.due)}</b><small>{x.rows.filter((r) => r.state !== "Paid").length} COD shipments · JDAC to pay the customer · oldest {x.oldest} days</small></span><Link href="/cod-remittance" className="done">Track</Link></div></li>)}
-          {tab === 3 && <li className="empty sum">{rupee(cods.reduce((n, x) => n + x.due, 0))} due to {cods.length} customers from JDAC</li>}
-          {tab === 4 && (noEway.length ? noEway.map((p) => <li key={p.no}><div className="row"><span className="pwho"><b>{p.no} · {sellers[p.s].user}</b><small>{p.from} → {p.to} · pickup {p.day.toLowerCase()}</small></span>
+          {tab === 0 && (ndrOpen.length ? ndrOpen.map((r) => <li key={r.o.awb}><div className="row"><span className="pwho"><b>{r.o.no} · {r.o.cust}</b><small>{r.reason} · {r.attempts} {r.attempts === 1 ? "attempt" : "attempts"} · to {r.o.to.label}, {r.o.to.city} · call {r.o.mobile}</small></span><Link href="/ndr-orders" className="done">Act</Link></div></li>) : <li className="empty">No failed delivery needs you.</li>)}
+          {tab === 1 && (wtOpen.length ? wtOpen.map((r) => <li key={r.o.awb}><div className="row"><span className="pwho"><b>{r.o.no} · {r.o.cust} · {inr(r.extra)}</b><small>{r.applied} kg booked, {r.charged} kg charged (+{r.charged - r.applied} kg) · {r.state === "New" ? "tell the customer" : "payment awaited"} · {r.o.mobile}</small></span><Link href="/weight-discrepancies" className="done">Open</Link></div></li>) : <li className="empty">No weight difference is open.</li>)}
+          {tab === 2 && cods.map((x) => <li key={x.c.id}><div className="row"><span className="pwho"><b>{x.c.user} · {rupee(x.due)}</b><small>{x.rows.filter((r) => r.state !== "Paid").length} COD shipments · JDAC to pay the customer · oldest {x.oldest} days</small></span><Link href="/cod-remittance" className="done">Track</Link></div></li>)}
+          {tab === 2 && <li className="empty sum">{rupee(cods.reduce((n, x) => n + x.due, 0))} due to {cods.length} customers from JDAC</li>}
+          {tab === 3 && (noEway.length ? noEway.map((p) => <li key={p.no}><div className="row"><span className="pwho"><b>{p.no} · {sellers[p.s].user}</b><small>{p.from} → {p.to} · pickup {p.day.toLowerCase()}</small></span>
             <input className="eway" inputMode="numeric" placeholder="E-way bill no." aria-label={"E-way bill for " + p.no} onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) patch(p.no, { eway: e.currentTarget.value.trim() }); }} onBlur={(e) => { if (e.target.value.trim()) patch(p.no, { eway: e.target.value.trim() }); }} /></div></li>) : <li className="empty">Every waiting pickup has its e-way bill.</li>)}
         </ul>
       </section>

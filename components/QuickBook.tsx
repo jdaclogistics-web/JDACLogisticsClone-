@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
+import { MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
 import { transporterId, transporters } from "@/lib/transporters";
@@ -11,6 +11,8 @@ import { readCard } from "@/lib/card";
 import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
 import { DOCS, docImage, docPage, type DocBooking, type DocKind } from "@/lib/docs";
 import { brand, partner } from "@/lib/brand";
+import { emailHtml } from "@/lib/emailer";
+import { useBase } from "@/lib/useBase";
 import { useStore } from "./Store";
 
 // Franchise booking, built on the same "Check freight" card as the Compare Transporters page:
@@ -19,7 +21,7 @@ import { useStore } from "./Store";
 
 type City = { city: string; state: string; pin: string };
 type Addr = { name: string; phone: string; address: string; address2?: string; email?: string; gstin?: string; pin: string; city: string };
-type Cust = { name: string; mobile: string; email?: string };
+type Cust = { name: string; mobile: string; email?: string; city?: string; pin?: string };
 type Saved = Addr & { label: string; uses?: number; last?: string; kind?: "pickup" | "delivery" | "store"; owner?: string };
 // Carrier APIs limit each address line. Sample limit; set it to the real API limit.
 const ADDR_MAX = 50;
@@ -85,7 +87,12 @@ export default function QuickBook() {
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101);
   const [invScan, setInvScan] = useState(-1), [inv, setInv] = useState<Invoice | null>(null), [invMore, setInvMore] = useState(false), [invShow, setInvShow] = useState<"auto" | "open" | "closed">("auto");
-  const cardFile = useRef<HTMLInputElement>(null), [scan, setScan] = useState(-1), [cardAddr, setCardAddr] = useState<CardAddr>(null), [ewayLater, setEwayLater] = useState(false), [shipper, setShipper] = useState<Shipper>(null), [invMatch, setInvMatch] = useState(""), [idsOpen, setIdsOpen] = useState(false), [mailBox, setMailBox] = useState<{ subject: string; body: string } | null>(null), [mailTo, setMailTo] = useState(""), [added, setAdded] = useState<Cust[]>([]), [idQ, setIdQ] = useState("");
+  const cardFile = useRef<HTMLInputElement>(null), [scan, setScan] = useState(-1), [cardAddr, setCardAddr] = useState<CardAddr>(null), [ewayLater, setEwayLater] = useState(false), [shipper, setShipper] = useState<Shipper>(null), [invMatch, setInvMatch] = useState(""), [idsOpen, setIdsOpen] = useState(false), [mailBox, setMailBox] = useState<{ subject: string; body: string; src: string; q?: boolean } | null>(null), [mailTo, setMailTo] = useState(""), [added, setAdded] = useState<Cust[]>([]), [idQ, setIdQ] = useState("");
+  const pasteRef = useRef<(f?: File) => void>(() => {});
+  useEffect(() => { const on = (e: ClipboardEvent) => { const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/") || x.type === "application/pdf"); if (f) { e.preventDefault(); pasteRef.current(f); } }; window.addEventListener("paste", on); return () => window.removeEventListener("paste", on); }, []);
+  const base = useBase();
+  const [qSent, setQSent] = useState<{ at: string; via: string } | null>(null);
+  const sentNow = (via: string) => setQSent({ at: new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }), via });
   const [adrOpen, setAdrOpen] = useState({ pk: false, dl: false }), [adrTab, setAdrTab] = useState({ pk: "", dl: "" });
   // Opened from the dashboard rate check: /create-order?from=PIN&to=PIN&kg=..&boxes=.. arrives with the route and weight filled.
   // The booking in hand is kept on this device, so leaving the page (to copy a transporter ID, check an order…) and coming back loses nothing.
@@ -97,7 +104,7 @@ export default function QuickBook() {
       if (d) {
         if (d.sess) setSess(d.sess); if (d.morePk) setMorePk(d.morePk); if (d.moreDl) setMoreDl(d.moreDl); if (d.seq) setSeq(d.seq); if (d.stars) setStars(d.stars); if (d.added) setAdded(d.added);
         if (d.form && !fresh) { const x = d.form;
-          setCust(x.cust); setFrom(x.from); setTo(x.to); setKg(x.kg); setUnit(x.unit); setRows(x.rows); setSvc(x.svc); setPay(x.pay); setFloors(x.floors); setIns(x.ins); setMarkup(x.markup); setPick(x.pick); setF(x.f); setItems(x.items); setPk(x.pk); setDl(x.dl);
+          setCust(x.cust); setFrom(x.from); setTo(x.to); setKg(x.kg); setUnit(x.unit); setRows(x.rows); setSvc(x.svc); setPay(x.pay); setFloors(x.floors); setIns(x.ins); setMarkup(x.markup); setQSent(x.qSent ?? null); setPick(x.pick); setF(x.f); setItems(x.items); setPk(x.pk); setDl(x.dl);
           setFromInvoice(x.fromInvoice); setMiss(x.miss); setPend(x.pend); setInvCo(x.invCo); setInv(x.inv); setEwayLater(x.ewayLater); setStage(x.stage === "pay" ? "pay" : ""); setQsel(x.qsel ?? null); setShipper(x.shipper ?? null); setInvOpen(!!x.fromInvoice);
           setKept(!!(x.cust || x.from || x.to || x.pick)); }
       }
@@ -111,9 +118,9 @@ export default function QuickBook() {
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   useEffect(() => {
     if (!loaded) return;
-    const form = done ? null : { cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv: inv ? { ...inv, raw: "" } : null, ewayLater, stage, qsel, shipper };
+    const form = done ? null : { cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, qSent, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv: inv ? { ...inv, raw: "" } : null, ewayLater, stage, qsel, shipper };
     try { localStorage.setItem(DRAFT, JSON.stringify({ form, sess, morePk, moreDl, seq, stars, added })); } catch {}
-  }, [loaded, done, cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv, ewayLater, stage, qsel, shipper, sess, morePk, moreDl, seq, stars, added]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, done, cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, qSent, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv, ewayLater, stage, qsel, shipper, sess, morePk, moreDl, seq, stars, added]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const boxes = rows.reduce((t, r) => t + r.q, 0);
   // Carrier rate APIs accept centimetres only. Whatever unit the agent types in, send THIS list to the rate API: every side converted to cm.
@@ -143,7 +150,7 @@ export default function QuickBook() {
   const sorted = [...all].sort((a, b) => (sort === "cheap" ? a.total - b.total : a.rank - b.rank)), cheapest = [...all].sort((a, b) => a.total - b.total)[0]?.id;
   const shown = sorted.filter((r) => filter === "all" || r.mode === filter), chosen = all.find((r) => r.id === pick), ready = !!from && !!to && bill > 0;
   const route = from && to ? `${from.city} → ${to.city}` : "", short = chosen ? Math.max(0, Math.round((chosen.due - s.op) * 100) / 100) : 0;
-  const matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : sellers.slice(0, 6);
+  const matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile + x.city + x.pin).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : sellers.slice(0, 6);
   const places = q.trim() ? cities.filter((c) => c.city.toLowerCase().includes(q.trim().toLowerCase()) || c.pin.startsWith(q.trim())) : cities;
   const svcNote = [svc.cod && "COD", svc.appt && "Appointment", ins !== "owner" && `${INS[ins]} insurance`, svc.pack && "Packaging", floors > 0 && `Floor ${floors}`].filter(Boolean).concat(PAY[pay]).join(" · ");
   const dimNote = vol > 0 ? `${vol} kg volumetric` : "Optional";
@@ -194,7 +201,7 @@ export default function QuickBook() {
     // address is taken in the pickup step, where "Same as customer" fills the name and mobile.
     const name = nu.name.trim(), mobile = nu.mobile.replace(/\D/g, "").slice(-10), has = !!cardAddr?.address.trim();
     const fromCard: Addr | null = has && cardAddr ? { name: cardAddr.name || name, phone: mobile, address: cardAddr.address.trim(), address2: cardAddr.address2, email: nu.email.trim(), gstin: nu.gst.trim() || undefined, pin: cardAddr.pin || from?.pin || "", city: cardAddr.city || from?.city || "" } : null;
-    setCust({ name, mobile, email: nu.email.trim() || undefined }); setAdded([{ name, mobile, email: nu.email.trim() || undefined }, ...added.filter((x) => x.mobile !== mobile)]); setPkNew(false); setShipper(null);
+    setCust({ name, mobile, email: nu.email.trim() || undefined }); setAdded([{ name, mobile, email: nu.email.trim() || undefined, city: cardAddr?.city || undefined, pin: cardAddr?.pin || undefined }, ...added.filter((x) => x.mobile !== mobile)]); setPkNew(false); setShipper(null);
     if (fromCard) { setMorePk([{ ...fromCard, label: name, owner: name, kind: "pickup" }, ...morePk.filter((o) => !sameAddr(o, fromCard))]); if (!pend.pk || !pk.address) { setPk(fromCard); setPend({ ...pend, pk: false }); } else if (sameAddr(pk, fromCard) || pk.address === fromCard.address) { setPk(fromCard); setPend({ ...pend, pk: false }); }
       if (!from && fromCard.pin.length === 6) lookupPin(fromCard.pin, fromCard.city).then((t) => t && setFrom(t)); }
     else if (!pend.pk) setPk({ ...noAddr, pin: from?.pin ?? "", city: from?.city ?? "" });
@@ -255,6 +262,7 @@ export default function QuickBook() {
     if (chosen) s.credit(chosen.earn, `Earning · ${ord}`);
     setAwb(id); setPaid(counter && chosen ? `${how} · ${rupee(chosen.due)} deducted from operational wallet` : how); setStage(""); setDone(true); setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); s.say("Booking confirmed. Label, LR copy and manifest are ready to share.");
   };
+  pasteRef.current = readInvoice;
   // Quotation text for WhatsApp, email or copy: the chosen transporter, or the top 3 in the current order.
   const qIds = qsel ?? (chosen ? [chosen.id] : []), quoted = sorted.filter((r) => qIds.includes(r.id));
   const qToggle = (id: string) => setQsel(qIds.includes(id) ? qIds.filter((x) => x !== id) : [...qIds, id]);
@@ -270,6 +278,13 @@ export default function QuickBook() {
   const payText = chosen ? ["*JDAC Logistics* · Payment request", "", cust ? `*For:* ${cust.name}` : "", `*Route:* ${from?.city} ${from?.pin} → ${to?.city} ${to?.pin}`, `*Shipment:* ${bill} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, f.invNo ? `*Invoice / order no.:* ${f.invNo}` : "", `*Amount:* ${rupee(chosen.total)} (GST included)`, "", `Pay securely here: ${payLink}`, "Card, UPI and net banking accepted.", "", `${partner.name}, JDAC Franchise ${partner.city}${myPhone.trim() ? " · " + myPhone.trim() : ""}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n") : "";
   const wa = (text: string) => `https://wa.me/${cust ? "91" + cust.mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`;
   const plain = (t: string) => t.replace(/\*/g, "");
+  const copyDesign = async (m: { src: string; body: string; q?: boolean }, gmail: string) => {
+    if (m.q) sentNow("email");
+    const win = window.open(gmail, "_blank"); // opened first, inside the click, so the browser does not block it
+    try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([emailHtml(m.src, base + "/logo.png")], { type: "text/html" }), "text/plain": new Blob([m.body], { type: "text/plain" }) })]); setCopied("design"); setTimeout(() => setCopied(""), 4000); }
+    catch { copy("mail", m.body); s.say("This browser copied the plain text only. Paste it in Gmail."); }
+    if (!win) s.say("Allow pop-ups for this site to open Gmail from here.");
+  };
   const mail = (subject: string, text: string) => `mailto:${cust?.email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   // Copy with a fallback for browsers and in-app views where the clipboard API is missing or refused.
   const copy = (key: string, text: string) => {
@@ -277,7 +292,7 @@ export default function QuickBook() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
     setCopied(key); setTimeout(() => setCopied(""), 2200);
   };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); setShipper(null); setAdding(false); setInvMatch(""); };
+  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setQSent(null); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); setShipper(null); setAdding(false); setInvMatch(""); };
   // Products carry a rate; once any rate is entered the invoice value is the sum of quantity × rate and is no longer typed by hand.
   const invTotal = fromInvoice && !!inv?.value;
   const putItems = (next: Item[]) => { setItems(next); const t = sumItems(next); if (!invTotal && (t > 0 || sumItems(items) > 0)) setF((v) => ({ ...v, value: t > 0 ? String(t) : "" })); };
@@ -399,10 +414,10 @@ export default function QuickBook() {
     <section className="nb" aria-label="New booking">
       <div className="nb-cols">
         <div className="nb-calc">
-          <div className="nb-top"><div><b>New booking · Franchise</b><small>{kept ? "Your unfinished booking is back as you left it" : "Compare transporters · GST included"}</small></div>
-            {(cust || from || to) && !done && <button type="button" className="nb-clear" onClick={reset}><X size={14} />Clear</button>}
-            <input ref={file} type="file" accept="application/pdf,image/*" hidden onChange={(e) => readInvoice(e.target.files?.[0])} />
-            <button type="button" className={fromInvoice ? "nb-upload ok" : "nb-upload"} disabled={invScan >= 0} onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={16} /> : <FileUp size={16} />}{invScan >= 0 ? `Reading… ${invScan}%` : fromInvoice ? "Invoice read" : "Upload invoice"}</button></div>
+          <div className="nb-top"><div><b>New booking</b><small>{kept ? "Unfinished booking restored" : "Franchise · GST included"}</small></div>
+            {(cust || from || to) && !done && <button type="button" className="nb-clear" title="Clear this booking" onClick={reset}><X size={14} />Clear</button>}
+            <input ref={file} type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp" hidden onChange={(e) => { readInvoice(e.target.files?.[0]); e.target.value = ""; }} />
+            <button type="button" className={fromInvoice ? "nb-upload ok" : "nb-upload"} disabled={invScan >= 0} title="PDF, photo or screenshot (a WhatsApp screenshot also works). You can also paste a copied screenshot with Ctrl+V." onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={16} /> : <FileUp size={16} />}{invScan >= 0 ? `Reading… ${invScan}%` : fromInvoice ? "Invoice read" : "Upload invoice"}</button></div>
 
           <div className="nb-body">
             <div className="nb-cust">
@@ -413,8 +428,8 @@ export default function QuickBook() {
                   onKeyDown={(e) => { if (e.key === "Escape") setListOpen(false); if (e.key === "Enter" && matches[0] && !cust) { e.preventDefault(); choose(matches[0]); } }} />
                 {cust ? <button type="button" className="clear" aria-label="Change customer" onClick={() => { setCust(null); setFind(""); setHist(false); setPk(from ? { ...noAddr, pin: from.pin, city: from.city } : noAddr); setPkNew(false); setPend({ ...pend, pk: false }); }}><X size={15} /></button> : <ChevronDown size={16} className="tail" />}
                 {listOpen && !cust && <ul id="nb-custlist" role="listbox">
-                  {added.filter((x) => !find.trim() || (x.name + x.mobile).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 4).map((x) => <li key={"a" + x.mobile} role="option" aria-selected={false}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setCust(x); setListOpen(false); setFind(""); setShipper(null); const a = morePk.find((o) => o.owner === x.name); if (a && !pk.address) setPk(a); }}><b>{x.name}</b><small>{x.mobile} · added by you</small></button></li>)}
-                  {matches.map((x) => <li key={x.id} role="option" aria-selected={false}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(x)}><b>{x.company}</b><small>{x.contact} · {x.mobile} · {x.city}</small></button></li>)}
+                  {added.filter((x) => !find.trim() || (x.name + x.mobile + (x.city ?? "") + (x.pin ?? "")).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 4).map((x) => <li key={"a" + x.mobile} role="option" aria-selected={false}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setCust(x); setListOpen(false); setFind(""); setShipper(null); const a = morePk.find((o) => o.owner === x.name); if (a && !pk.address) setPk(a); }}><b>{x.name}</b><small>{x.mobile}{x.city || x.pin ? ` · ${[x.city, x.pin].filter(Boolean).join(" ")}` : ""} · added by you</small></button></li>)}
+                  {matches.map((x) => <li key={x.id} role="option" aria-selected={false}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(x)}><b>{x.company}</b><small>{x.contact} · {x.mobile} · {x.city} {x.pin}</small></button></li>)}
                   {!matches.length && <li className="note">No customer found. Use + to add a new one.</li>}
                   {matches.length > 0 && <li className="note">{find.trim() ? `${matches.length} match${matches.length > 1 ? "es" : ""}` : `Showing ${matches.length} of ${sellers.length} · type to search`}</li>}
                 </ul>}
@@ -432,14 +447,13 @@ export default function QuickBook() {
               {adding && <div className="nb-new">
                 <span className="span head">{shipper && nu.name === shipper.name ? "New customer from the invoice" : "New walk-in customer"}<input ref={cardFile} type="file" accept="image/*" capture="environment" hidden onChange={(e) => scanCard(e.target.files?.[0])} />
                   <button type="button" className="card" disabled={scan >= 0} onClick={() => cardFile.current?.click()}><Camera size={14} />{scan >= 0 ? `Reading card… ${scan}%` : "Scan visiting card"}</button><button type="button" aria-label="Close" onClick={() => setAdding(false)}><X size={15} /></button></span>
-                <input autoFocus value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="Full name / business name" aria-label="Full name or business name" />
-                <input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="Mobile number" aria-label="Mobile number" onKeyDown={(e) => { if (e.key === "Enter") register(); }} />
-                <input value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} inputMode="email" placeholder="Email ID (optional)" aria-label="Email ID, optional" />
-                <input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value.toUpperCase() })} placeholder="GSTIN (optional)" aria-label="GSTIN, optional" />
-                <small className="span sub">Address (optional) · saved as this customer's default pickup address</small>
-                <input className="span" value={cardAddr?.address ?? ""} maxLength={ADDR_MAX} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), address: e.target.value })} placeholder="Shop / building, street, area" aria-label="Address, optional" />
-                <input value={cardAddr?.pin ?? ""} inputMode="numeric" placeholder="Pincode" aria-label="Pincode, optional" onChange={(e) => { const pin = e.target.value.replace(/\D/g, "").slice(0, 6); setCardAddr((c) => ({ ...(c ?? noCard), pin })); if (pin.length === 6) lookupPin(pin).then((t) => t && setCardAddr((c) => (c && c.pin === pin ? { ...c, city: t.city } : c))); }} />
-                <input value={cardAddr?.city ?? ""} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), city: e.target.value })} placeholder="City" aria-label="City, optional" />
+                <label className="span"><span>Name / business name</span><input autoFocus value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} placeholder="Full name / business name" aria-label="Full name or business name" /></label>
+                <label><span>Mobile number</span><input value={nu.mobile} onChange={(e) => setNu({ ...nu, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="Mobile number" aria-label="Mobile number" onKeyDown={(e) => { if (e.key === "Enter") register(); }} /></label>
+                <label><span>Email ID <i>optional</i></span><input value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} inputMode="email" placeholder="Email ID (optional)" aria-label="Email ID, optional" /></label>
+                <label><span>GSTIN <i>optional</i></span><input value={nu.gst} onChange={(e) => setNu({ ...nu, gst: e.target.value.toUpperCase() })} placeholder="GSTIN (optional)" aria-label="GSTIN, optional" /></label>
+                <label className="span"><span>Address <i>optional · saved as default pickup address</i></span><input value={cardAddr?.address ?? ""} maxLength={ADDR_MAX} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), address: e.target.value })} placeholder="Shop / building, street, area" aria-label="Address, optional" /></label>
+                <label><span>Pincode <i>optional</i></span><input value={cardAddr?.pin ?? ""} inputMode="numeric" placeholder="Pincode" aria-label="Pincode, optional" onChange={(e) => { const pin = e.target.value.replace(/\D/g, "").slice(0, 6); setCardAddr((c) => ({ ...(c ?? noCard), pin })); if (pin.length === 6) lookupPin(pin).then((t) => t && setCardAddr((c) => (c && c.pin === pin ? { ...c, city: t.city } : c))); }} /></label>
+                <label><span>City <i>optional</i></span><input value={cardAddr?.city ?? ""} onChange={(e) => setCardAddr({ ...(cardAddr ?? noCard), city: e.target.value })} placeholder="City" aria-label="City, optional" /></label>
                 <button type="button" className="nb-navy span" onClick={register}>Add customer</button>
               </div>}
             </div>
@@ -527,7 +541,8 @@ export default function QuickBook() {
           <div className="nb-phead"><b>{ready ? `${all.length} prices found` : "Prices from your transporters"}{ready && <small>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {pay === "prepaid" ? `Prepaid ${PREPAID_DISCOUNT * 100}% off` : pay === "topay" ? "To pay" : "Pay after pickup"}</small>}</b>
             {ready && <button type="button" className={quote ? "nb-quote on" : "nb-quote"} aria-expanded={quote} onClick={() => setQuote(!quote)}><Send size={14} />Quotation</button>}
             {chosen && !done ? <button type="button" className="nb-quote" onClick={() => { setPick(""); setStage(""); }}>Change transporter</button> : <Seg v={sort === "cheap" ? "Cheapest" : "Fastest"} opts={["Cheapest", "Fastest"]} on={(o) => setSort(o === "Cheapest" ? "cheap" : "fast")} />}</div>
-          {ready && <div className={markup ? "nb-markup on" : "nb-markup"} role="group" aria-label="Your markup">
+          {ready && qSent && <div className="nb-markup lock" role="status"><Lock size={14} /><span>Quotation sent {qSent.via === "copied" ? "(copied)" : "by " + qSent.via} at {qSent.at} · price fixed{markup ? ` with markup ${markup > 0 ? "+" : ""}${markup}%` : ""}</span><button type="button" className="reset" onClick={() => setQSent(null)}>Change price</button></div>}
+          {ready && !qSent && <div className={markup ? "nb-markup on" : "nb-markup"} role="group" aria-label="Your markup">
               <span>Your markup</span>
               <button type="button" aria-label="Lower markup" disabled={markup <= MARKUP_MIN} onClick={() => setMarkup(markup - 1)}><Minus size={14} /></button>
               <small>{MARKUP_MIN}%</small><input type="range" min={MARKUP_MIN} max={MARKUP_MAX} step={1} value={markup} style={{ "--p": ((markup - MARKUP_MIN) / (MARKUP_MAX - MARKUP_MIN)) * 100 + "%" } as React.CSSProperties} onChange={(e) => setMarkup(+e.target.value)} aria-label={`Markup from ${MARKUP_MIN}% to ${MARKUP_MAX}%`} /><small>+{MARKUP_MAX}%</small>
@@ -536,7 +551,7 @@ export default function QuickBook() {
               <button type="button" className="reset" disabled={markup === 0} onClick={() => setMarkup(0)}>Reset</button></div>}
           {ready && quote && <div className="nb-qbar" role="toolbar" aria-label="Quotation">
             <b>{quoted.length ? `${quoted.length} selected` : "Tick transporters below"}</b>
-            {quoted.length > 0 ? <><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer">WhatsApp</a><button type="button" onClick={() => setMailBox({ subject: "JDAC freight quotation", body: plain(quoteText) })}>Email</button><button type="button" onClick={() => copy("q", quoteText)}>{copied === "q" ? `Copied ${quoted.length} ✓` : "Copy"}</button></> : <small>{cust ? `Quote goes to ${cust.name}` : "Choose a customer to send on WhatsApp directly"}</small>}
+            {quoted.length > 0 ? <><a className="nbwa" href={wa(quoteText)} target="_blank" rel="noreferrer" onClick={() => sentNow("WhatsApp")}>WhatsApp</a><button type="button" onClick={() => setMailBox({ subject: "JDAC freight quotation", body: plain(quoteText), src: quoteText, q: true })}>Email</button><button type="button" onClick={() => { copy("q", quoteText); sentNow("copied"); }}>{copied === "q" ? `Copied ${quoted.length} ✓` : "Copy"}</button></> : <small>{cust ? `Quote goes to ${cust.name}` : "Choose a customer to send on WhatsApp directly"}</small>}
             <button type="button" className="x" aria-label="Close quotation" onClick={() => { setQuote(false); setQsel(null); }}><X size={15} /></button>
 
           </div>}
@@ -592,7 +607,7 @@ export default function QuickBook() {
               <div className={value > EWAY_ABOVE ? "wide nb-eway must" : "wide nb-eway"}><span>E-way bill{value > EWAY_ABOVE && <em>Required · invoice above {rupee(EWAY_ABOVE)} · can be added later</em>}<Seg v={ewayLater ? "At pickup" : "Now"} opts={["Now", "At pickup"]} on={(o) => setEwayLater(o === "At pickup")} /></span>
                 {ewayLater ? <small>{value > EWAY_ABOVE ? "E-way bill is required for this invoice. You can book now and add the number afterwards, before the pickup." : "The customer gives the e-way bill number at pickup."}</small> : <input value={f.eway} onChange={set("eway")} inputMode="numeric" placeholder="E-way bill number" aria-label="E-way bill number" />}</div>
               <div className="wide nb-tid"><small>Transporter ID for the e-way bill · {chosen.name}</small>
-                {tid ? <><code>{tid}</code><button type="button" onClick={() => copy("tid", tid)}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\n${chosen.name}: ${tid}`)} target="_blank" rel="noreferrer"><Send size={13} />Send</a></> : <b>ID not added for this transporter yet</b>}<button type="button" className="all" onClick={() => setIdsOpen(true)}>All IDs</button></div>
+                {tid ? <><code>{chosen.name} · {tid}</code><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\n*${chosen.name}*\nTransporter ID: *${tid}*`)} target="_blank" rel="noreferrer" title={cust ? `Opens WhatsApp to ${cust.name} · ${cust.mobile}` : "Opens WhatsApp"}><MessageCircle size={13} />WhatsApp{cust ? " " + cust.mobile : ""}</a><button type="button" onClick={() => copy("tid", `${chosen.name} · Transporter ID: ${tid}`)}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button></> : <b>ID not added for this transporter yet</b>}</div>
               {svc.cod && <label className="wide">COD amount to collect (₹)<input value={f.cod} onChange={set("cod")} inputMode="numeric" placeholder="Paid to the customer's bank" /></label>}
               <div className="wide nb-items">
                 <div className="head"><b>Products <i>{items.filter((x) => x.name.trim()).length}</i></b><small>{items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs{priced ? ` · ${rupee(sumItems(items))}` : ""}</small></div>
@@ -621,11 +636,11 @@ export default function QuickBook() {
           <div className="nb-mail">
             <label>To<input value={mailTo || cust?.email || ""} onChange={(e) => setMailTo(e.target.value)} inputMode="email" placeholder="Customer's email ID" /></label>
             <label>Subject<input value={mailBox.subject} onChange={(e) => setMailBox({ ...mailBox, subject: e.target.value })} /></label>
-            <label>Message<textarea rows={12} value={mailBox.body} onChange={(e) => setMailBox({ ...mailBox, body: e.target.value })} /></label>
-            <div><a className="go" target="_blank" rel="noreferrer" href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(mailTo || cust?.email || "")}&su=${encodeURIComponent(mailBox.subject)}&body=${encodeURIComponent(mailBox.body)}`}>Open in Gmail</a>
-              <a href={`mailto:${mailTo || cust?.email || ""}?subject=${encodeURIComponent(mailBox.subject)}&body=${encodeURIComponent(mailBox.body)}`}>Open mail app</a>
-              <button type="button" onClick={() => copy("mail", mailBox.body)}>{copied === "mail" ? "Copied ✓" : "Copy message"}</button></div>
-            <small>Nothing is sent from this panel by itself. Gmail opens with the message filled; you press Send there.</small>
+            <iframe title="Email preview" srcDoc={emailHtml(mailBox.src, base + "/logo.png")} />
+            <div><button type="button" className="go" onClick={() => copyDesign(mailBox, `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(mailTo || cust?.email || "")}&su=${encodeURIComponent(mailBox.subject)}`)}>{copied === "design" ? "Copied ✓ · paste in Gmail" : "Copy design and open Gmail"}</button>
+              <a href={`mailto:${mailTo || cust?.email || ""}?subject=${encodeURIComponent(mailBox.subject)}&body=${encodeURIComponent(mailBox.body)}`} onClick={() => mailBox.q && sentNow("email")}>Mail app (plain text)</a>
+              <button type="button" onClick={() => copy("mail", mailBox.body)}>{copied === "mail" ? "Copied ✓" : "Copy text"}</button></div>
+            <small>Gmail opens in the account you are signed in to, with the customer and subject filled. Press Ctrl+V (or long-press and Paste) in the message box to drop this design in, then Send. Nothing is sent from this panel by itself.</small>
           </div>
         </Modal>}
         {idsOpen && <Modal title="Transporter IDs" sub="For the customer's e-way bill. Your booking stays as it is." icon={<Truck size={18} />} onClose={() => setIdsOpen(false)}>
@@ -642,7 +657,7 @@ export default function QuickBook() {
           </>}
           {pay === "prepaid" && <>
             <div className="nb-payopt"><div><b>Send payment link · {rupee(chosen.total)}</b><small>{stage === "sent" ? "Link sent · waiting for the customer to pay" : `Prepaid ${PREPAID_DISCOUNT * 100}% discount applied · card, UPI, net banking`}</small></div>
-              <p><a className="nbwa" href={wa(payText)} target="_blank" rel="noreferrer" onClick={() => setStage("sent")}>WhatsApp</a><button type="button" onClick={() => { setMailBox({ subject: "JDAC payment request", body: plain(payText) }); setStage("sent"); }}>Email</button><button type="button" onClick={() => { copy("p", payText); setStage("sent"); }}>{copied === "p" ? "Copied ✓" : "Copy message"}</button>
+              <p><a className="nbwa" href={wa(payText)} target="_blank" rel="noreferrer" onClick={() => setStage("sent")}>WhatsApp</a><button type="button" onClick={() => { setMailBox({ subject: "JDAC payment request", body: plain(payText), src: payText }); setStage("sent"); }}>Email</button><button type="button" onClick={() => { copy("p", payText); setStage("sent"); }}>{copied === "p" ? "Copied ✓" : "Copy message"}</button>
                 {stage === "sent" && <button type="button" className="ok" onClick={() => finish("Paid online · Razorpay")}>Mark as paid</button>}</p></div>
             <div className={short > 0 ? "nb-payopt lowbal" : "nb-payopt"}><div><b>Received at the counter</b><small>{short > 0 ? `Operational wallet has ${money(s.op)}. It is short by ${money(short)} for this booking.` : `${rupee(chosen.due)} (JDAC price, before your markup) is deducted from your operational wallet · balance ${money(s.op)}`}</small></div>
               <p>{short > 0 ? <button type="button" className="ok" onClick={() => { const add = Math.ceil(short / 100) * 100; s.topUp(add); s.say(`${rupee(add)} added to the operational wallet (sample recharge).`); }}>Recharge {rupee(Math.ceil(short / 100) * 100)}</button> : null}<button type="button" disabled={short > 0} onClick={() => finish("Paid · cash at counter", true)}>Cash</button><button type="button" disabled={short > 0} onClick={() => finish("Paid · UPI at counter", true)}>UPI</button></p></div>
