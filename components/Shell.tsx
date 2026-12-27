@@ -21,7 +21,7 @@ export function Purse({ big }: { big?: boolean }) {
 }
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const path = usePathname(), slug = path.slice(1), s = useStore();
+  const raw = usePathname(), path = raw.length > 1 ? raw.replace(/\/$/, "") : raw, slug = path.slice(1), s = useStore();
   const current = nav.find((g) => g.items.some((i) => i[0] === slug))?.title;
   const [open, setOpen] = useState<string | undefined>(current);
   const [menu, setMenu] = useState(false);
@@ -31,7 +31,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <aside className={menu ? "side open" : "side"}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <Link href="/" className="brand"><img src="/logo.png" alt={brand.full} width={204} height={39} /></Link>
+        <Link href="/" className="brand"><img src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/logo.png"} alt={brand.full} width={204} height={39} /></Link>
         <nav aria-label="Main">
           <Link href="/" className={path === "/" ? "top on" : "top"}><Gauge size={19} />Dashboard</Link>
           {nav.map((g) => { const I = icons[g.icon], o = open === g.title; return (
