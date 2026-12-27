@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, ChevronDown, Download, FileText, IndianRupee, Mail, MessageCircle, Phone, Send, TriangleAlert, Truck } from "lucide-react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
+import { Banknote, CalendarClock, Check, ChevronDown, Download, FileText, IndianRupee, Mail, MessageCircle, Phone, Send, TriangleAlert, Truck } from "lucide-react";
 import { partner } from "@/lib/brand";
 import { sellers } from "@/lib/data";
 import { ageText, bucketOf, buckets, morningReport } from "@/lib/morningReport";
@@ -23,12 +23,13 @@ const seed: Pick[] = [
 ];
 const BOOKED_YESTERDAY = 5, PICKED_YESTERDAY = 4;
 const pays = [{ s: 2, amt: 1540, age: 1 }, { s: 6, amt: 3260, age: 3 }];
-const quotes = [{ s: 9, route: "Kochi → Mumbai", kg: 90, age: 0 }, { s: 4, route: "Indore → Pune", kg: 45, age: 2 }, { s: 7, route: "Ahmedabad → Surat", kg: 150, age: 4 }];
+// COD collected from receivers that is still to be paid out to the customer.
+const cods = [{ s: 7, no: "#00612", amt: 4200, age: 2 }, { s: 1, no: "#00598", amt: 899, age: 4 }, { s: 9, no: "#00583", amt: 12500, age: 6 }];
 const rupee = (n: number) => "₹" + n.toLocaleString("en-IN");
 const wa = (mobile: string, text: string) => `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}`;
 const KEY = "jdac-morning-report";
 
-export default function PickupDesk() {
+export default function PickupDesk({ aside }: { aside?: ReactNode }) {
   const [list, setList] = useState(seed), [filter, setFilter] = useState(-1), [open, setOpen] = useState(""), [tab, setTab] = useState(0), [mail, setMail] = useState(false);
   const [set, setSet] = useState({ on: true, time: "8:00 AM", email: "", whatsapp: true }), [sent, setSent] = useState<number[]>([]);
   useEffect(() => { try { const v = localStorage.getItem(KEY); if (v) setSet(JSON.parse(v)); } catch {} }, []);
@@ -39,14 +40,14 @@ export default function PickupDesk() {
   const counts = buckets.map((_, i) => waiting.filter((p) => bucketOf(p.age) === i).length);
   const shown = waiting.filter((p) => filter < 0 || bucketOf(p.age) === filter).sort((a, b) => b.age - a.age);
   const noEway = waiting.filter((p) => !p.eway);
-  const tabs = [["Payments", pays.length, IndianRupee], ["Quotations", quotes.length, FileText], ["E-way bills", noEway.length, TriangleAlert], ["NDR", 1, Truck]] as const;
+  const tabs = [["Payments", pays.length, IndianRupee], ["COD remittance", cods.length, Banknote], ["E-way bills", noEway.length, TriangleAlert], ["NDR", 1, Truck]] as const;
 
   const report = useMemo(() => {
     if (!mail) return null;
     const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "", root = window.location.origin + base;
     return morningReport({
       franchise: partner.name, franchiseId: "JDAC-PUN-0001", date: new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
-      bookedYesterday: BOOKED_YESTERDAY, pickedYesterday: PICKED_YESTERDAY, unpaidLinks: pays.length, openQuotes: quotes.length, panelUrl: root + "/pickup-requests/", logoUrl: root + "/logo.png",
+      bookedYesterday: BOOKED_YESTERDAY, pickedYesterday: PICKED_YESTERDAY, unpaidLinks: pays.length, openQuotes: 0, codDue: cods.length, panelUrl: root + "/pickup-requests/", logoUrl: root + "/logo.png",
       waiting: waiting.map((p) => ({ no: p.no, customer: sellers[p.s].user, route: `${p.from} → ${p.to}`, load: `${p.kg} kg · ${p.boxes} ${p.boxes === 1 ? "box" : "boxes"}`, age: p.age, eway: !!p.eway })),
     });
   }, [mail, list]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -84,19 +85,22 @@ export default function PickupDesk() {
         </ul>
       </section>
 
+      <div className="pd-side">
       <section className="pd-card">
-        <header><div><h2>Follow-ups</h2><p>Small things that hold a booking back</p></div></header>
+        <header><div><h2>Follow-ups</h2><p>Money and paperwork that need you</p></div></header>
         <div className="pd-tabs">{tabs.map(([l, n, I], i) => <button type="button" key={l} className={tab === i ? "on" : ""} onClick={() => setTab(i)}><I size={14} />{l}<i>{n}</i></button>)}</div>
         <ul className="pd-list small">
           {tab === 0 && pays.map((x, i) => { const c = sellers[x.s]; return <li key={i}><div className="row"><span className="pwho"><b>{c.user} · {rupee(x.amt)}</b><small>Payment link sent {x.age === 0 ? "today" : x.age + (x.age === 1 ? " day" : " days") + " ago"} · not paid</small></span>
             <a className="done wag" target="_blank" rel="noreferrer" onClick={() => setSent((s) => [...s, i])} href={wa(c.mobile, `Namaste ${c.contact}, a gentle reminder for your JDAC booking payment of ${rupee(x.amt)}. You can pay on the link we shared earlier. Thank you.`)}><Send size={13} />{sent.includes(i) ? "Sent" : "Remind"}</a></div></li>; })}
-          {tab === 1 && quotes.map((x, i) => { const c = sellers[x.s]; return <li key={i}><div className="row"><span className="pwho"><b>{c.user}</b><small>{x.route} · {x.kg} kg · quoted {x.age === 0 ? "today" : x.age + (x.age === 1 ? " day" : " days") + " ago"}</small></span>
-            <a className="done wag" target="_blank" rel="noreferrer" href={wa(c.mobile, `Namaste ${c.contact}, following up on the JDAC quotation for ${x.route.replace("→", "to")} (${x.kg} kg). Shall I book the pickup for you?`)}><MessageCircle size={13} />Follow up</a></div></li>; })}
+          {tab === 1 && cods.map((x) => { const c = sellers[x.s]; return <li key={x.no}><div className="row"><span className="pwho"><b>{c.user} · {rupee(x.amt)}</b><small>{x.no} · COD collected {x.age} days ago · not yet remitted</small></span><Link href="/withdrawals" className="done">Remit</Link></div></li>; })}
+          {tab === 1 && <li className="empty sum">{rupee(cods.reduce((n, x) => n + x.amt, 0))} COD to remit to {cods.length} customers</li>}
           {tab === 2 && (noEway.length ? noEway.map((p) => <li key={p.no}><div className="row"><span className="pwho"><b>{p.no} · {sellers[p.s].user}</b><small>{p.from} → {p.to} · pickup {p.day.toLowerCase()}</small></span>
             <input className="eway" inputMode="numeric" placeholder="E-way bill no." aria-label={"E-way bill for " + p.no} onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) patch(p.no, { eway: e.currentTarget.value.trim() }); }} onBlur={(e) => { if (e.target.value.trim()) patch(p.no, { eway: e.target.value.trim() }); }} /></div></li>) : <li className="empty">Every waiting pickup has its e-way bill.</li>)}
           {tab === 3 && <li><div className="row"><span className="pwho"><b>1 delivery could not be completed</b><small>Call the customer and choose re-attempt or return</small></span><Link href="/ndr-orders" className="done">Open NDR</Link></div></li>}
         </ul>
       </section>
+      {aside}
+      </div>
 
       {mail && report && <Modal title="Morning report" sub="Sent to this franchise ID every morning" icon={<Mail size={18} />} onClose={() => setMail(false)}>
         <div className="pd-mail">

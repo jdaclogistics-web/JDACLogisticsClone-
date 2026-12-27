@@ -11,7 +11,7 @@ export const ageText = (age: number) => (age === 0 ? "Booked today" : age === 1 
 export type ReportPickup = { no: string; customer: string; route: string; load: string; age: number; eway: boolean };
 export type ReportData = {
   franchise: string; franchiseId: string; date: string; bookedYesterday: number; pickedYesterday: number;
-  waiting: ReportPickup[]; unpaidLinks: number; openQuotes: number; panelUrl: string; logoUrl: string;
+  waiting: ReportPickup[]; unpaidLinks: number; openQuotes: number; codDue?: number; panelUrl: string; logoUrl: string;
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -25,7 +25,7 @@ export function morningReport(d: ReportData) {
   const th = `style="${F}background:#23408e;color:#ffffff;font-size:12px;font-weight:bold;padding:10px 6px;border:1px solid #ffffff;text-align:center"`;
   const td = (c: string, bold = true) => `style="${F}font-size:${bold ? 22 : 13}px;font-weight:${bold ? "bold" : "normal"};color:${c};padding:${bold ? 12 : 8}px 6px;border:1px solid #dfe5f1;text-align:center"`;
   const stat = (n: number, label: string, c: string) => `<td width="33%" style="${F}padding:12px 6px;border:1px solid #dfe5f1;text-align:center"><div style="font-size:24px;font-weight:bold;color:${c}">${n}</div><div style="font-size:12px;color:#5b6785">${label}</div></td>`;
-  const also = [noEway && `${noEway} waiting ${noEway === 1 ? "pickup has" : "pickups have"} no e-way bill yet`, d.unpaidLinks && `${d.unpaidLinks} payment ${d.unpaidLinks === 1 ? "link is" : "links are"} not paid`, d.openQuotes && `${d.openQuotes} ${d.openQuotes === 1 ? "quotation is" : "quotations are"} waiting for a reply`].filter(Boolean) as string[];
+  const also = [noEway && `${noEway} waiting ${noEway === 1 ? "pickup has" : "pickups have"} no e-way bill yet`, d.unpaidLinks && `${d.unpaidLinks} payment ${d.unpaidLinks === 1 ? "link is" : "links are"} not paid`, d.codDue && `${d.codDue} COD ${d.codDue === 1 ? "remittance is" : "remittances are"} due to customers`, d.openQuotes && `${d.openQuotes} ${d.openQuotes === 1 ? "quotation is" : "quotations are"} waiting for a reply`].filter(Boolean) as string[];
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#eef1f7">
