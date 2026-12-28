@@ -1158,3 +1158,10 @@ main { padding-top: 18px; } .bar { height: 60px; }
 @media (max-width: 900px) { .of1 { overflow-x: auto; padding: 8px 12px; } .of1 > select, .of1 > input { flex: 0 0 132px; } }
 .orders .of1, .of1 { padding: 8px 16px !important; margin: 0 !important; min-height: 0 !important; }
 .of1 .pager { height: 32px !important; min-height: 0 !important; padding: 0 !important; margin: 0 0 0 auto !important; border: 0 !important; background: none !important; }
+
+/* payment terms with price: four choices */
+.nb-paymode { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; } .nb-paymode button { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; text-align: left; min-width: 0; }
+.nb-paymode button b { min-width: 0; } .nb-paymode button em { font: 800 15.5px var(--head); font-style: normal; color: var(--jb); white-space: nowrap; } .nb-paymode button.on em { color: #fff; } .nb-paymode button:disabled em { color: var(--mut); } .nb-paymode button small { grid-column: 1 / -1; }
+@media (max-width: 1150px) { .nb-paymode { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } } @media (max-width: 520px) { .nb-paymode { grid-template-columns: minmax(0, 1fr) !important; } }
+
+.nb-paymode button .ne { font: 800 10.5px var(--head); font-style: normal; letter-spacing: .03em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: #eceff5; color: #6b7690; white-space: nowrap; align-self: center; } .nb-paymode button:disabled { opacity: 1 !important; background: #f3f5f9 !important; border-style: dashed !important; cursor: not-allowed; } .nb-paymode button:disabled b { color: #8a94ab !important; } .nb-paymode button:disabled::before { background: #e6e9f0; border-color: #c9cfdd; }
