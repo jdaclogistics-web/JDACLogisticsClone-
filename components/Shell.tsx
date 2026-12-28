@@ -33,7 +33,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   // On every page except the dashboard the menu folds to the icon rail by itself, so the page gets the full width.
   useEffect(() => { setOpen(current); setMenu(false); setAcct(false); if (path !== "/") setMini(true); else { try { setMini(localStorage.getItem("jdac-menu") === "mini"); } catch {} } }, [path, current]);
   // The public tracking page is shown without the panel menu or header.
-  if (path === "/track" || path === "/kyc") return <>{children}</>;
+  if (path === "/track" || path === "/kyc" || path === "/d") return <>{children}</>;
   return (
     <div className={mini ? "shell railed" : "shell"}>
       {menu && <div className="scrim" onClick={() => setMenu(false)} />}

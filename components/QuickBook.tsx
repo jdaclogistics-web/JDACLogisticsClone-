@@ -295,7 +295,7 @@ export default function QuickBook() {
   const plain = (t: string) => t.replace(/\*/g, "");
   const bookText = (b: DocBooking) => ["*JDAC Logistics* · Booking confirmed", "", `*AWB:* ${b.awb}`, `*Order no.:* ${b.no}`, `*Transporter:* ${fullName(b.carrier)}`, `*Route:* ${b.from.city} ${b.from.pin} → ${b.to.city} ${b.to.pin}`,
     `*Shipment:* ${b.kg} kg, ${b.boxes} ${b.boxes === 1 ? "box" : "boxes"}${b.goods ? " · " + b.goods : ""}`, `*Pickup from:* ${[b.from.name, b.from.address, b.from.city, b.from.pin].filter(Boolean).join(", ")}`, `*Deliver to:* ${[b.to.name, b.to.address, b.to.city, b.to.pin].filter(Boolean).join(", ")}`,
-    b.invNo ? `*Goods invoice no.:* ${b.invNo}` : "", b.eway ? `*E-way bill:* ${b.eway}` : "", `*Payment:* ${b.pay}`, "", `Track it and get the label, LR copy and manifest (no login): ${shipUrl(b.awb, base)}`, "",
+    b.invNo ? `*Goods invoice no.:* ${b.invNo}` : "", b.eway ? `*E-way bill:* ${b.eway}` : "", `*Payment:* ${b.pay}`, "", `*Track shipment:* ${trackUrl(b.awb, base)}`, "", "*Documents* (tap to download)", `Shipping label: ${docUrl(b.awb, "label", base)}`, `LR copy: ${docUrl(b.awb, "lr", base)}`, `Manifest: ${docUrl(b.awb, "manifest", base)}`, "",
     "*Please note*", "• The shipping label must be pasted on every box before pickup.", "• The freight invoice is raised by JDAC after delivery, once a month for all your shipments.",
     brand.phone ? `• For help call ${brand.phone}.` : "", "", `${partner.name}, JDAC Franchise ${partner.city}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
   const copyDesign = async (m: { src: string; body: string; q?: boolean }, gmail: string) => {
@@ -418,14 +418,12 @@ export default function QuickBook() {
   const openDoc = (kind: DocKind, b: DocBooking) => setDocView({ kind, b });
   const printDoc = (kind: DocKind, b: DocBooking) => window.open(URL.createObjectURL(new Blob([docPage(kind, b)], { type: "text/html" })), "_blank");
   // Documents go to the customer as links (no login): nothing is downloaded, WhatsApp opens with the message ready.
-  const docLinks = (kinds: DocKind[], b: DocBooking) => `*JDAC Logistics* · ${kinds.length === 3 ? "Shipping documents" : kinds.map((x) => DOCS[x].full).join(", ")}\nAWB ${b.awb} · ${b.from.city} → ${b.to.city} · ${b.kg} kg · ${bx(b.boxes)} · ${fullName(b.carrier)}\n\n${kinds.length === 1 ? `${DOCS[kinds[0]].full}: ${docUrl(b.awb, kinds[0], base)}` : `Label, LR copy and manifest: ${shipUrl(b.awb, base)}`}\n\nOpen the link to view, download, print or share.`;
+  const docLinks = (kinds: DocKind[], b: DocBooking) => `*JDAC Logistics* · ${kinds.length === 3 ? "Shipping documents" : kinds.map((x) => DOCS[x].full).join(", ")}\nAWB ${b.awb} · ${b.from.city} → ${b.to.city} · ${b.kg} kg · ${bx(b.boxes)} · ${fullName(b.carrier)}\n\n${kinds.map((x) => `${DOCS[x].full}: ${docUrl(b.awb, x, base)}`).join("\n")}\n\nTap a link to download.`;
   const shareDoc = (kinds: DocKind[], b: DocBooking, mobile: string) => { window.open(`https://wa.me/${mobile ? "91" + mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(docLinks(kinds, b))}`, "_blank"); };
   const docIcons = { label: Tag, lr: ScrollText, manifest: ClipboardList };
-  const docBar = (b: DocBooking, mobile: string) => <div className="nb-docs">
-    {(Object.keys(DOCS) as DocKind[]).map((x) => { const I = docIcons[x]; return <div key={x}><b><I size={15} />{DOCS[x].full}</b><button type="button" onClick={() => openDoc(x, b)}><Printer size={13} />View</button><button type="button" className="nbwa" onClick={() => shareDoc([x], b, mobile)}><Send size={13} />WhatsApp</button><button type="button" onClick={() => copy("d" + x + b.awb, docUrl(b.awb, x, base))}>{copied === "d" + x + b.awb ? <Check size={13} /> : <Link2 size={13} />}{copied === "d" + x + b.awb ? "Copied" : "Copy link"}</button></div>; })}
-    <div className="all"><button type="button" className="nbwa" onClick={() => shareDoc(["label", "lr", "manifest"], b, mobile)}><Send size={14} />WhatsApp all 3</button>
-      <button type="button" onClick={() => copy("all" + b.awb, shipUrl(b.awb, base))}>{copied === "all" + b.awb ? <Check size={14} /> : <Link2 size={14} />}{copied === "all" + b.awb ? "Link copied" : "Copy link for all 3"}</button></div>
-  </div>;
+  // Documents: one button each. It opens the preview, where the document can be printed, shared or its link copied.
+  const docBar = (b: DocBooking, mobile: string) => <div className="nb-docs1"><span>Documents</span>
+    {(Object.keys(DOCS) as DocKind[]).map((x) => { const I = docIcons[x]; return <button type="button" key={x} onClick={() => openDoc(x, b)}><I size={14} />{DOCS[x].full}</button>; })}</div>;
 
   const vtabs = <div className="nb-vtabs" role="tablist"><button type="button" role="tab" aria-selected={view === "prices"} className={view === "prices" ? "on" : ""} onClick={() => setView("prices")}>Prices{ready && <i>{all.length}</i>}</button><button type="button" role="tab" aria-selected={view === "orders"} className={view === "orders" ? "on" : ""} onClick={() => setView("orders")}>{cust ? "Past bookings" : "All orders"}<i>{past.length}</i></button></div>;
   return (
@@ -669,7 +667,8 @@ export default function QuickBook() {
             <div className="tabs" role="tablist">{(Object.keys(DOCS) as DocKind[]).map((k) => <button type="button" key={k} role="tab" aria-selected={docView.kind === k} className={docView.kind === k ? "on" : ""} onClick={() => setDocView({ ...docView, kind: k })}>{DOCS[k].full}</button>)}</div>
             <div className="paper"><iframe title={DOCS[docView.kind].full} srcDoc={docPage(docView.kind, docView.b)} style={{ width: DOCS[docView.kind].w + 40, height: DOCS[docView.kind].h + 40 }} /></div>
             <div className="acts"><button type="button" className="go" onClick={() => printDoc(docView.kind, docView.b)}><Printer size={14} />Print or save as PDF</button>
-              <button type="button" className="nbwa" onClick={() => shareDoc([docView.kind], docView.b, cust?.mobile ?? "")}><Send size={14} />Share with customer</button></div>
+              <button type="button" className="nbwa" onClick={() => shareDoc([docView.kind], docView.b, cust?.mobile ?? "")}><Send size={14} />WhatsApp link</button>
+              <button type="button" onClick={() => copy("dv", docUrl(docView.b.awb, docView.kind, base))}>{copied === "dv" ? <Check size={14} /> : <Link2 size={14} />}{copied === "dv" ? "Link copied" : "Copy link"}</button></div>
           </div>
         </Modal>}
         {mailBox && <Modal title="Email to the customer" sub="Check the message, then send it from Gmail or your mail app" icon={<Send size={18} />} onClose={() => setMailBox(null)}>
@@ -722,17 +721,15 @@ export default function QuickBook() {
           <div className="dtop"><span><Check size={20} strokeWidth={3} /></span><div className="grow"><b>Booking confirmed · AWB {awb}</b><small>Order {f.ord} · {chosen.name} · {route} · {rupee(chosen.total)} · {paid}</small></div><button type="button" className="nb-orange" onClick={reset}>New booking</button></div>
           {docsKept && docsKept.inv.length + docsKept.eway.length + docsKept.photos.length > 0 && <div className="nb-kept"><span><Paperclip size={14} /><b>Attached to this booking</b></span>
             {([["inv", "Invoice"], ["eway", "E-way bill"], ["photos", "Shipment photo"]] as const).flatMap(([k, l]) => docsKept[k].map((x, n) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" title={x.name}>{x.img ? <img src={x.url} alt="" /> : <i>PDF</i>}{l}{docsKept[k].length > 1 ? " " + (n + 1) : ""}</a>))}</div>}
-          <div className="nb-bshare"><span><b>Send booking details to the customer</b><small>AWB, route, addresses and one link to track and get the label, LR copy and manifest. No price.</small></span>
+          <div className="nb-send"><span><b>Send to customer</b><small>Booking details, tracking link and document links · no price</small></span>
             <a className="nbwa" href={wa(bookText(cur))} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a>
             <button type="button" onClick={() => { setMailTo(cust?.email ?? ""); setMailBox({ subject: `JDAC booking confirmed · AWB ${cur.awb}`, body: plain(bookText(cur)), src: bookText(cur) }); }}><Mail size={14} />Email</button>
-            <button type="button" onClick={() => copy("bk", plain(bookText(cur)))}>{copied === "bk" ? <Check size={14} /> : <Copy size={14} />}{copied === "bk" ? "Copied" : "Copy"}</button>
-            <button type="button" onClick={() => copy("trk", shipUrl(cur.awb, base))}>{copied === "trk" ? <Check size={14} /> : <Link2 size={14} />}{copied === "trk" ? "Copied" : "Copy link"}</button></div>
-          {cust && kycRows.find((r) => r.c.mobile === cust.mobile)?.state !== "Verified" && (() => { const link = kycUrl(cust.mobile, base), msg = kycAsk(cust.name, link); return <div className="nb-bshare kyc"><span><b>KYC pending for {cust.name}</b><small>Send the customer a link to upload one ID and accept the terms with an OTP.</small></span>
+            <button type="button" onClick={() => copy("bk", plain(bookText(cur)))}>{copied === "bk" ? <Check size={14} /> : <Copy size={14} />}{copied === "bk" ? "Copied" : "Copy"}</button></div>
+          {cust && kycRows.find((r) => r.c.mobile === cust.mobile)?.state !== "Verified" && (() => { const link = kycUrl(cust.mobile, base), msg = kycAsk(cust.name, link); return <div className="nb-send kyc"><span><b>KYC pending</b><small>Send {cust.name} the KYC link</small></span>
             <a className="nbwa" href={wa(msg)} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a>
             <button type="button" onClick={() => { setMailTo(cust.email ?? ""); setMailBox({ subject: "JDAC Logistics · please complete your KYC", body: plain(msg), src: msg }); }}><Mail size={14} />Email</button>
             <button type="button" onClick={() => copy("kyc", plain(msg))}>{copied === "kyc" ? <Check size={14} /> : <Copy size={14} />}{copied === "kyc" ? "Copied" : "Copy"}</button></div>; })()}
           {docBar(cur, cust?.mobile ?? "")}
-          <small className="nb-fine">Find this order any time under Past bookings to print or share again.</small>
         </div>}
         </div>
       </div>

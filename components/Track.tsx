@@ -34,10 +34,6 @@ export default function Track() {
             <ol>{steps.map((s, i) => <li key={s} className={i <= at(o) ? "done" : ""}><i>{i <= at(o) && <Check size={12} strokeWidth={3.5} />}</i><span>{s}</span><small>{i === 0 ? o.date : i === 4 && o.status === "Delivered" ? dayText(o.ts + o.days * 864e5) : ""}</small></li>)}</ol>}
           <dl><div><dt><Truck size={13} />Transporter</dt><dd>{o.carrier} · {o.mode}</dd></div><div><dt><Package size={13} />Shipment</dt><dd>{o.boxes} {o.boxes === 1 ? "box" : "boxes"} · {o.kg} kg</dd></div><div><dt>Order no.</dt><dd>{o.no}</dd></div><div><dt>Booked on</dt><dd>{o.date}</dd></div></dl>
         </section>}
-        {o && b && key && (ok ? <section className="tk-doc"><div className="top"><div><small>Shipping documents</small><b>Label, LR copy and manifest</b></div></div>
-          <ul>{(Object.keys(DOCS) as DocKind[]).map((k) => <li key={k} className={kind === k ? "on" : ""}><b>{DOCS[k].full}</b><span><button type="button" onClick={() => setDoc(kind === k ? "" : k)}>{kind === k ? "Hide" : "View"}</button><button type="button" onClick={() => save(k)}>Download</button><button type="button" onClick={() => print(k)}>Print</button><button type="button" onClick={() => share(k)}>Share</button></span></li>)}</ul>
-          {kind && <div className="paper"><iframe title={DOCS[kind].full} srcDoc={docPage(kind, b)} style={{ width: DOCS[kind].w + 40, height: DOCS[kind].h + 40 }} /></div>}
-          <small>Paste the shipping label on every box before pickup.</small></section> : <p className="msg bad">This document link is not valid. Ask your JDAC franchise to send it again.</p>)}
       </main>
       <footer>{brand.full} · Anywhere to Everywhere</footer>
     </div>

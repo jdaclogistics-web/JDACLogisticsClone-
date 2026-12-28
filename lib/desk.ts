@@ -83,7 +83,8 @@ export const dueMessage = (x: (typeof dueByCustomer)[number], base: string) => [
 export const docKey = (awb: string) => { let h = 2166136261; for (const c of "jdac:" + awb.toUpperCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36); };
 // One short link per shipment: tracking plus label, LR copy and manifest to view, download or print. On jdac.in this becomes jdac.in/s/<code>.
 export const shipUrl = (awb: string, base: string) => `${base}/track/?d=${awb}.${docKey(awb)}`;
-export const docUrl = (awb: string, kind: string, base: string) => `${shipUrl(awb, base)}&doc=${kind}`;
+// One short link per document, separate from the tracking link. It downloads that document directly.
+export const docUrl = (awb: string, kind: string, base: string) => `${base}/d/?${kind === "label" ? "l" : kind === "lr" ? "r" : "m"}=${awb}.${docKey(awb)}`;
 
 // ---- Customer KYC link. SAMPLE: the code is a hash of the mobile so the demo works; the server must issue a random, expiring token per customer.
 export const kycCode = (mobile: string) => { let h = 7; for (const ch of mobile.replace(/\D/g, "").slice(-10)) h = (h * 131 + ch.charCodeAt(0)) % 2147483647; return h.toString(36); };
