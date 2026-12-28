@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpDown, CalendarDays, ChevronLeft, ChevronRight, Download, EllipsisVertical, Search, Truck, Upload, X } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight, Download, EllipsisVertical, Truck, Upload, X } from "lucide-react";
 import { money } from "@/lib/data";
 import { allPast, type Past } from "@/lib/samples";
 import { useStore } from "./Store";
@@ -42,22 +42,20 @@ export default function Orders() {
       <div className="obar"><Seg v={type} set={setType} opts={["ALL", "B2C", "B2B"]} /><Seg v={mode} set={setMode} opts={["ALL", "AIR", "SURFACE", "TRAIN", "BUS"]} /><span className="grow" />
         <button className="btn line" onClick={() => s.sample("Bulk import")}><Upload size={13} />Bulk Import</button><Link href="/bulk-pickup" className="btn line"><Truck size={13} />Bulk Pickup</Link><Link href="/create-order" className="btn navy">+ Add Order</Link></div>
       <div className="ostatus">{groups.map(([g, items]) => <div key={g}><small>{g}</small><div className="chips">{items.map((l) => <button key={l} className={l === status ? "on" : ""} onClick={() => { setStatus(l); setPage(0); }}>{l}<i className={l === "New" ? "hot" : ""}>{count(l)}</i></button>)}</div></div>)}</div>
-      <div className="of">
-        <div className="of-find"><select aria-label="Search in" value={f.by} onChange={(e) => put("by", e.target.value)}>{BY.map((b) => <option key={b}>{b}</option>)}</select><Search size={15} />
-          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder={f.by === "Everything" ? "Search AWB, order no., customer, mobile, invoice, city or pincode" : "Search by " + f.by.toLowerCase()} aria-label="Search orders" />{q && <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setPage(0); }}><X size={14} /></button>}</div>
-        <label><span>Dates</span><select value={f.when} onChange={(e) => put("when", e.target.value)}>{WHEN.map((w) => <option key={w}>{w}</option>)}</select></label>
-        {f.when === "Custom dates" && <label className="dates"><span><CalendarDays size={11} /> From and to</span><i><input type="date" aria-label="From date" value={f.d1} max={f.d2 || undefined} onChange={(e) => put("d1", e.target.value)} /><input type="date" aria-label="To date" value={f.d2} min={f.d1 || undefined} onChange={(e) => put("d2", e.target.value)} /></i></label>}
-        <label><span>Customer</span><input list="of-cust" value={f.cust} placeholder="Type a name" onChange={(e) => put("cust", e.target.value)} /></label>
-        <label><span>Carrier</span><select value={f.carrier} onChange={(e) => put("carrier", e.target.value)}><option value="">All carriers</option>{carriersAll.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label><span>Pickup location</span><input list="of-from" value={f.from} placeholder="City or pincode" onChange={(e) => put("from", e.target.value)} /></label>
-        <label><span>Delivery location</span><input list="of-to" value={f.to} placeholder="City or pincode" onChange={(e) => put("to", e.target.value)} /></label>
-        <label><span>Payment</span><select value={f.pay} onChange={(e) => put("pay", e.target.value)}><option value="">All</option>{payAll.map((c) => <option key={c}>{c}</option>)}</select></label>
+      <div className="of1" role="group" aria-label="Filter orders">
+        <select aria-label="Dates" className={f.when !== "All time" ? "set" : ""} value={f.when} onChange={(e) => put("when", e.target.value)}>{WHEN.map((w) => <option key={w}>{w}</option>)}</select>
+        {f.when === "Custom dates" && <><input type="date" aria-label="From date" value={f.d1} max={f.d2 || undefined} onChange={(e) => put("d1", e.target.value)} /><input type="date" aria-label="To date" value={f.d2} min={f.d1 || undefined} onChange={(e) => put("d2", e.target.value)} /></>}
+        <input list="of-cust" aria-label="Customer" className={f.cust ? "set" : ""} value={f.cust} placeholder="Customer" onChange={(e) => put("cust", e.target.value)} />
+        <select aria-label="Carrier" className={f.carrier ? "set" : ""} value={f.carrier} onChange={(e) => put("carrier", e.target.value)}><option value="">All carriers</option>{carriersAll.map((c) => <option key={c}>{c}</option>)}</select>
+        <input list="of-from" aria-label="Pickup location" className={f.from ? "set" : ""} value={f.from} placeholder="Pickup city or pincode" onChange={(e) => put("from", e.target.value)} />
+        <input list="of-to" aria-label="Delivery location" className={f.to ? "set" : ""} value={f.to} placeholder="Delivery city or pincode" onChange={(e) => put("to", e.target.value)} />
+        <select aria-label="Payment" className={f.pay ? "set" : ""} value={f.pay} onChange={(e) => put("pay", e.target.value)}><option value="">All payments</option>{payAll.map((c) => <option key={c}>{c}</option>)}</select>
         <datalist id="of-cust">{custAll.map((c) => <option key={c} value={c} />)}</datalist><datalist id="of-from">{fromAll.map((c) => <option key={c} value={c} />)}</datalist><datalist id="of-to">{toAll.map((c) => <option key={c} value={c} />)}</datalist>
+        {q && <button type="button" className="tag" title="Remove this search" onClick={() => { setQ(""); setPage(0); }}>“{q}”<X size={12} /></button>}
+        {(tags.length > 0 || q) && <button type="button" className="clr" onClick={clear}>Clear</button>}
+        <span className="pager"><button type="button" aria-label="Previous page" disabled={pg === 0} onClick={() => setPage(pg - 1)}><ChevronLeft size={15} /></button><b>{found.length ? pg * PER + 1 : 0}–{Math.min(found.length, pg * PER + PER)} of {found.length.toLocaleString("en-IN")}</b><button type="button" aria-label="Next page" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}><ChevronRight size={15} /></button></span>
+        <button type="button" className="dl" aria-label="Download this list" title="Download this list" onClick={csv}><Download size={15} /></button>
       </div>
-      <div className="of-res"><b>{found.length.toLocaleString("en-IN")} {found.length === 1 ? "order" : "orders"}</b>{tags.map(([k, v]) => <button type="button" key={k} className="tag" onClick={() => { if (k === "when") setF((x) => ({ ...x, when: "All time", d1: "", d2: "" })); else put(k, ""); }}>{v}<X size={12} /></button>)}{q && <button type="button" className="tag" onClick={() => setQ("")}>“{q}”<X size={12} /></button>}
-        {(tags.length > 0 || q) && <button type="button" className="clr" onClick={clear}>Clear all</button>}<span className="grow" />
-        <span className="pager"><button type="button" aria-label="Previous page" disabled={pg === 0} onClick={() => setPage(pg - 1)}><ChevronLeft size={15} /></button>{found.length ? pg * PER + 1 : 0}–{Math.min(found.length, pg * PER + PER)} of {found.length.toLocaleString("en-IN")}<button type="button" aria-label="Next page" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}><ChevronRight size={15} /></button></span>
-        <button type="button" className="dl" onClick={csv}><Download size={14} />Download list</button></div>
       <div className="table otable" tabIndex={0}><table>
         <thead><tr><th><input type="checkbox" aria-label="Select all" /></th>{cols.map((c, i) => <th key={c}>{c}<ArrowUpDown size={11} className={i === 0 ? "hotsort" : ""} /></th>)}</tr></thead>
         <tbody>{rows.map((o) => <tr key={o.awb}>
