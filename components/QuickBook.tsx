@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Mail, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
+import { Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
 import { fullName, idLine, transporterId, transporters } from "@/lib/transporters";
@@ -92,6 +92,12 @@ export default function QuickBook() {
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [qsel, setQsel] = useState<string[] | null>(null), [copied, setCopied] = useState("");
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
   const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101);
+  // Documents attached to the booking: goods invoice, e-way bill and shipment photos. All optional. Kept in the browser here; the server must store them against the AWB.
+  type Att = { name: string; url: string; img: boolean };
+  const [att, setAtt] = useState<{ inv: Att[]; eway: Att[]; photos: Att[] }>({ inv: [], eway: [], photos: [] }), [docsKept, setDocsKept] = useState<{ inv: Att[]; eway: Att[]; photos: Att[] } | null>(null);
+  const mkAtt = (x: File): Att => ({ name: x.name || "Pasted image", url: URL.createObjectURL(x), img: x.type.startsWith("image/") });
+  const addAtt = (k: "inv" | "eway" | "photos", list?: FileList | null) => { const fs = [...(list ?? [])]; if (!fs.length) return; setAtt((a) => ({ ...a, [k]: k === "photos" ? [...a.photos, ...fs.map(mkAtt)].slice(0, 12) : [mkAtt(fs[0])] })); };
+  const dropAtt = (k: "inv" | "eway" | "photos", i: number) => setAtt((a) => ({ ...a, [k]: a[k].filter((_, n) => n !== i) }));
   const [invScan, setInvScan] = useState(-1), [inv, setInv] = useState<Invoice | null>(null), [invMore, setInvMore] = useState(false), [invShow, setInvShow] = useState<"auto" | "open" | "closed">("auto");
   const cardFile = useRef<HTMLInputElement>(null), [scan, setScan] = useState(-1), [cardAddr, setCardAddr] = useState<CardAddr>(null), [ewayLater, setEwayLater] = useState(false), [shipper, setShipper] = useState<Shipper>(null), [invMatch, setInvMatch] = useState(""), [idsOpen, setIdsOpen] = useState(false), [mailBox, setMailBox] = useState<{ subject: string; body: string; src: string; q?: boolean } | null>(null), [mailTo, setMailTo] = useState(""), [added, setAdded] = useState<Cust[]>([]), [idQ, setIdQ] = useState("");
   const pasteRef = useRef<(f?: File) => void>(() => {});
@@ -222,7 +228,7 @@ export default function QuickBook() {
   // Invoice → booking. The file is read in the browser (lib/invoice.ts). Whatever is found is filled in; whatever is not found is listed for the agent.
   // An address that is already saved is selected directly. A new one is only proposed: the agent confirms it with the customer before it is used.
   const readInvoice = async (file?: File) => {
-    if (!file) return; setInvScan(0);
+    if (!file) return; setInvScan(0); setAtt((a) => ({ ...a, inv: [mkAtt(file)] }));
     try {
       const v = await readInvoiceFile(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", setInvScan), A = v.consignor, B = v.consignee;
       if (!v.no && !v.value && !A.gstin && !A.pin && !B.pin && !A.company && !B.company) { s.say("Could not read this invoice. Try a sharper, straight photo or the PDF, or fill the details by hand."); }
@@ -264,6 +270,7 @@ export default function QuickBook() {
   const auto = (k: "invNo" | "ord") => { setF({ ...f, invNo: nextNo(k) }); setSeq(seq + 1); };
   const finish = (how: string, counter = false) => {
     if (counter && chosen && !s.spend(chosen.due, `${chosen.name} · ${route}`)) return s.say("Operational wallet balance is too low. Recharge it to take cash or UPI.");
+    setDocsKept(att);
     const now = Date.now(), id = "JD" + String(now).slice(-10), ord = f.invNo.trim() || nextNo("ord"), asBook = (a: Addr, kind: "pickup" | "delivery"): BookAddr => ({ ...a, label: everyBook.find((o) => sameAddr(o, a))?.label ?? a.name, owner: cust?.name ?? "", kind, uses: 1, last: dayText(now + 198e5) });
     setF({ ...f, ord, invNo: f.invNo.trim() || ord }); if (!f.invNo.trim()) setSeq(seq + 1);
     if (chosen && cust) setSess([{ no: ord, awb: id, date: dayText(now + 198e5), ts: now, cust: cust.name, mobile: cust.mobile, from: asBook(pk, "pickup"), to: asBook(dl, "delivery"), kg: bill, boxes, carrier: chosen.name, mode: chosen.label, amount: chosen.total, pay: PAY[pay], status: "Booked", days: 0, rating: 0, invNo: f.invNo, value, items: items.filter((x) => x.name.trim()) }, ...sess]);
@@ -305,7 +312,7 @@ export default function QuickBook() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
     setCopied(key); setTimeout(() => setCopied(""), 2200);
   };
-  const reset = () => { setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setQSent(null); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); setShipper(null); setAdding(false); setInvMatch(""); };
+  const reset = () => { setAtt({ inv: [], eway: [], photos: [] }); setDocsKept(null); setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setQSent(null); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); setShipper(null); setAdding(false); setInvMatch(""); };
   // Products carry a rate; once any rate is entered the invoice value is the sum of quantity × rate and is no longer typed by hand.
   const invTotal = fromInvoice && !!inv?.value;
   const putItems = (next: Item[]) => { setItems(next); const t = sumItems(next); if (!invTotal && (t > 0 || sumItems(items) > 0)) setF((v) => ({ ...v, value: t > 0 ? String(t) : "" })); };
@@ -626,6 +633,13 @@ export default function QuickBook() {
                 <div className="nb-tid"><small>{fullName(chosen.name)} · Transporter ID</small>
                 {tid ? <><code>{tid}</code><a className="nbwa" href={wa(`JDAC Logistics · Transporter ID for your e-way bill\nTransporter: *${fullName(chosen.name)}*\nTransporter ID: *${tid}*`)} target="_blank" rel="noreferrer" title={cust ? `Opens WhatsApp to ${cust.name} · ${cust.mobile}` : "Opens WhatsApp"}><MessageCircle size={13} />WhatsApp</a><button type="button" onClick={() => copy("tid", idLine(chosen.name, tid))}>{copied === "tid" ? <Check size={13} /> : <Copy size={13} />}{copied === "tid" ? "Copied" : "Copy"}</button></> : <b>ID not added for this transporter yet</b>}</div>
               </div>
+              <div className="wide nb-att" role="group" aria-label="Documents attached to this booking">
+                <span className="lead"><Paperclip size={14} /><b>Attach documents</b><small>optional · saved with the booking</small></span>
+                {([["inv", "Invoice", "application/pdf,image/*", false], ["eway", "E-way bill", "application/pdf,image/*", false], ["photos", "Shipment photos", "image/*", true]] as const).map(([k, l, acc, many]) => <div key={k} className={att[k].length ? "slot has" : "slot"}>
+                  <label><input type="file" accept={acc} multiple={many} hidden onChange={(e) => { addAtt(k, e.target.files); e.target.value = ""; }} />{att[k].length ? <CircleCheck size={14} /> : <FileUp size={14} />}<b>{l}</b><small>{att[k].length ? (many ? `${att[k].length} added · add more` : "Attached · replace") : many ? "Add photos" : "Add file"}</small></label>
+                  {att[k].length > 0 && <ul>{att[k].map((x, n) => <li key={x.url}>{x.img ? <a href={x.url} target="_blank" rel="noreferrer" title={"View " + x.name}><img src={x.url} alt={x.name} /></a> : <a href={x.url} target="_blank" rel="noreferrer" className="pdf" title={"View " + x.name}>PDF</a>}<button type="button" aria-label={"Remove " + x.name} onClick={() => dropAtt(k, n)}><X size={11} /></button></li>)}</ul>}
+                </div>)}
+              </div>
               {svc.cod && <label className="wide">COD amount to collect (₹)<input value={f.cod} onChange={set("cod")} inputMode="numeric" placeholder="Paid to the customer's bank" /></label>}
               <div className="wide nb-items">
                 <div className="head"><b>Products <i>{items.filter((x) => x.name.trim()).length}</i></b><small>{items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs{priced ? ` · ${rupee(sumItems(items))}` : ""}</small></div>
@@ -703,6 +717,8 @@ export default function QuickBook() {
 
         {done && chosen && cur && <div className="nb-done2" role="status" ref={doneRef}>
           <div className="dtop"><span><Check size={20} strokeWidth={3} /></span><div className="grow"><b>Booking confirmed · AWB {awb}</b><small>Order {f.ord} · {chosen.name} · {route} · {rupee(chosen.total)} · {paid}</small></div><button type="button" className="nb-orange" onClick={reset}>New booking</button></div>
+          {docsKept && docsKept.inv.length + docsKept.eway.length + docsKept.photos.length > 0 && <div className="nb-kept"><span><Paperclip size={14} /><b>Attached to this booking</b></span>
+            {([["inv", "Invoice"], ["eway", "E-way bill"], ["photos", "Shipment photo"]] as const).flatMap(([k, l]) => docsKept[k].map((x, n) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" title={x.name}>{x.img ? <img src={x.url} alt="" /> : <i>PDF</i>}{l}{docsKept[k].length > 1 ? " " + (n + 1) : ""}</a>))}</div>}
           <div className="nb-bshare"><span><b>Send booking details to the customer</b><small>AWB, route, addresses and one link to track and get the label, LR copy and manifest. No price.</small></span>
             <a className="nbwa" href={wa(bookText(cur))} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a>
             <button type="button" onClick={() => { setMailTo(cust?.email ?? ""); setMailBox({ subject: `JDAC booking confirmed · AWB ${cur.awb}`, body: plain(bookText(cur)), src: bookText(cur) }); }}><Mail size={14} />Email</button>
