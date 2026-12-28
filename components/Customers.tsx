@@ -1,4 +1,6 @@
 "use client";
+import { kycAsk, kycUrl } from "@/lib/desk";
+const kbaseOf = () => (typeof window === "undefined" ? "" : window.location.origin) + (process.env.NEXT_PUBLIC_BASE_PATH ?? "");
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, CircleCheck, Clock, MapPin, Plus, Search, Send, ShieldAlert, ShieldCheck, Star, Wallet } from "lucide-react";
@@ -86,7 +88,7 @@ export default function Customers() {
             {tab === 3 && <div className={"cu-kyc " + r.kyc.toLowerCase().replace(" ", "")}>
               <div><b>{r.kyc === "Verified" ? <CircleCheck size={18} /> : <ShieldAlert size={18} />}KYC {r.kyc.toLowerCase()}</b><p>{r.kyc === "Verified" ? "All documents are verified. Nothing to do." : "This customer cannot be fully served until KYC is complete. Collect the documents below."}</p></div>
               {r.needs.length > 0 && <ul>{r.needs.map((d) => <li key={d}>{d}<span>Needed</span></li>)}</ul>}
-              {r.kyc !== "Verified" && <p className="acts"><a className="wa" href={`https://wa.me/91${r.mobile}?text=${encodeURIComponent(`Namaste ${r.contact}, to keep your JDAC bookings running we need your KYC documents: ${r.needs.join(", ")}. Please share clear photos here. Thank you.`)}`} target="_blank" rel="noreferrer"><Send size={14} />Ask for documents on WhatsApp</a><Link href="/kyc-request">Open KYC request</Link></p>}
+              {r.kyc !== "Verified" && <p className="acts"><><a className="wa" target="_blank" rel="noreferrer" href={`https://wa.me/91${r.mobile}?text=${encodeURIComponent(kycAsk(r.contact, kycUrl(r.mobile, kbaseOf())))}`}><Send size={13} />WhatsApp KYC link</a><a className="kmail" href={`mailto:?subject=${encodeURIComponent("JDAC Logistics · please complete your KYC")}&body=${encodeURIComponent(kycAsk(r.contact, kycUrl(r.mobile, kbaseOf())).replace(/\*/g, ""))}`}>Email</a><button type="button" className="kmail" onClick={() => { navigator.clipboard?.writeText(kycUrl(r.mobile, kbaseOf())); }}>Copy link</button></><Link href="/kyc-request">Open KYC request</Link></p>}
             </div>}
           </div>}
         </li>; })}

@@ -1,4 +1,6 @@
 "use client";
+import { kycAsk, kycUrl } from "@/lib/desk";
+const kbaseOf = () => (typeof window === "undefined" ? "" : window.location.origin) + (process.env.NEXT_PUBLIC_BASE_PATH ?? "");
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, CircleCheck, Search, Send, ShieldAlert, Upload } from "lucide-react";
@@ -33,7 +35,7 @@ function Kyc({ start }: { start: Tab }) {
           </button>
           {on && <div className="pk-more">
             <ul className="bl-lines">{KYC_DOCS.map((d, i) => <li key={d}><span>{r.have[i] ? <CircleCheck size={14} className="okic" /> : <ShieldAlert size={14} className="noic" />}{d}</span>{r.have[i] ? <i className="st ok">{ok ? "Verified" : "Received"}</i> : <label className="bl-up"><Upload size={13} />Upload<input type="file" accept="image/*,application/pdf" hidden onChange={(e) => { if (e.target.files?.[0]) { got(r.c.id, i); s.say(`${d} added for ${r.c.company} (sample: the file is not uploaded anywhere yet).`); } }} /></label>}</li>)}</ul>
-            {!ok && <div>{n.length > 0 && <a className="pkwa" target="_blank" rel="noreferrer" href={`https://wa.me/91${r.c.mobile}?text=${encodeURIComponent(`Namaste ${r.c.contact}, to keep your JDAC bookings running we need your KYC documents: ${n.join(", ")}. Please share clear photos here. Thank you.`)}`}><Send size={13} />Ask for documents on WhatsApp</a>}
+            {!ok && <div>{n.length > 0 && <><a className="pkwa" target="_blank" rel="noreferrer" href={`https://wa.me/91${r.c.mobile}?text=${encodeURIComponent(kycAsk(r.c.contact, kycUrl(r.c.mobile, kbaseOf())))}`}><Send size={13} />WhatsApp KYC link</a><a className="kmail" href={`mailto:?subject=${encodeURIComponent("JDAC Logistics · please complete your KYC")}&body=${encodeURIComponent(kycAsk(r.c.contact, kycUrl(r.c.mobile, kbaseOf())).replace(/\*/g, ""))}`}>Email</a><button type="button" className="kmail" onClick={() => { navigator.clipboard?.writeText(kycUrl(r.c.mobile, kbaseOf())); s.say("KYC link copied."); }}>Copy link</button></>}
               <button type="button" className="go" disabled={n.length > 0 || wait} onClick={() => { setSent([...sent, r.c.id]); s.say("Sent to JDAC for approval (sample)."); }}>{wait ? "Sent to JDAC" : "Send to JDAC for approval"}</button></div>}
           </div>}
         </li>; })}

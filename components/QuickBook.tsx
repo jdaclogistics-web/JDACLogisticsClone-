@@ -12,7 +12,7 @@ import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/l
 import { DOCS, docPage, type DocBooking, type DocKind } from "@/lib/docs";
 import { brand, partner } from "@/lib/brand";
 import { emailHtml } from "@/lib/emailer";
-import { docUrl, shipUrl, trackUrl } from "@/lib/desk";
+import { docUrl, shipUrl, trackUrl, kycRows, kycUrl, kycAsk } from "@/lib/desk";
 import { useBase } from "@/lib/useBase";
 import { useStore } from "./Store";
 
@@ -724,6 +724,10 @@ export default function QuickBook() {
             <button type="button" onClick={() => { setMailTo(cust?.email ?? ""); setMailBox({ subject: `JDAC booking confirmed · AWB ${cur.awb}`, body: plain(bookText(cur)), src: bookText(cur) }); }}><Mail size={14} />Email</button>
             <button type="button" onClick={() => copy("bk", plain(bookText(cur)))}>{copied === "bk" ? <Check size={14} /> : <Copy size={14} />}{copied === "bk" ? "Copied" : "Copy"}</button>
             <button type="button" onClick={() => copy("trk", shipUrl(cur.awb, base))}>{copied === "trk" ? <Check size={14} /> : <Link2 size={14} />}{copied === "trk" ? "Copied" : "Copy link"}</button></div>
+          {cust && kycRows.find((r) => r.c.mobile === cust.mobile)?.state !== "Verified" && (() => { const link = kycUrl(cust.mobile, base), msg = kycAsk(cust.name, link); return <div className="nb-bshare kyc"><span><b>KYC pending for {cust.name}</b><small>Send the customer a link to upload one ID and accept the terms with an OTP.</small></span>
+            <a className="nbwa" href={wa(msg)} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a>
+            <button type="button" onClick={() => { setMailTo(cust.email ?? ""); setMailBox({ subject: "JDAC Logistics · please complete your KYC", body: plain(msg), src: msg }); }}><Mail size={14} />Email</button>
+            <button type="button" onClick={() => copy("kyc", plain(msg))}>{copied === "kyc" ? <Check size={14} /> : <Copy size={14} />}{copied === "kyc" ? "Copied" : "Copy"}</button></div>; })()}
           {docBar(cur, cust?.mobile ?? "")}
           <small className="nb-fine">Find this order any time under Past bookings to print or share again.</small>
         </div>}

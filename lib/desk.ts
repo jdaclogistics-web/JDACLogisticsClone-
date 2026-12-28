@@ -84,3 +84,8 @@ export const docKey = (awb: string) => { let h = 2166136261; for (const c of "jd
 // One short link per shipment: tracking plus label, LR copy and manifest to view, download or print. On jdac.in this becomes jdac.in/s/<code>.
 export const shipUrl = (awb: string, base: string) => `${base}/track/?d=${awb}.${docKey(awb)}`;
 export const docUrl = (awb: string, kind: string, base: string) => `${shipUrl(awb, base)}&doc=${kind}`;
+
+// ---- Customer KYC link. SAMPLE: the code is a hash of the mobile so the demo works; the server must issue a random, expiring token per customer.
+export const kycCode = (mobile: string) => { let h = 7; for (const ch of mobile.replace(/\D/g, "").slice(-10)) h = (h * 131 + ch.charCodeAt(0)) % 2147483647; return h.toString(36); };
+export const kycUrl = (mobile: string, base: string) => `${base}/kyc/?c=${kycCode(mobile)}`;
+export const kycAsk = (name: string, url: string) => `*JDAC Logistics · KYC needed*\nNamaste ${name || ""},\nTo keep your bookings moving we need a one-time KYC.\n\n- Any one ID: Aadhaar, driving licence, PAN, GSTIN or voter ID\n- Takes about a minute, confirmed with an OTP\n\nComplete it here:\n${url}\n\nThank you.`;
