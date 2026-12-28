@@ -1157,3 +1157,4 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .of1 .pager { display: inline-flex; align-items: center; gap: 5px; flex: none; margin-left: auto; white-space: nowrap; } .of1 .pager b { font: 700 12px var(--head); color: var(--ink); } .of1 .pager button, .of1 .dl { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #d5dbe8; border-radius: 8px; background: #fff; color: var(--ink); flex: none; } .of1 .pager button:disabled { opacity: .4; }
 @media (max-width: 900px) { .of1 { overflow-x: auto; padding: 8px 12px; } .of1 > select, .of1 > input { flex: 0 0 132px; } }
 .orders .of1, .of1 { padding: 8px 16px !important; margin: 0 !important; min-height: 0 !important; }
+.of1 .pager { height: 32px !important; min-height: 0 !important; padding: 0 !important; margin: 0 0 0 auto !important; border: 0 !important; background: none !important; }
