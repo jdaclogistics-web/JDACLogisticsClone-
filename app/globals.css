@@ -1247,3 +1247,30 @@ main { padding-top: 18px; } .bar { height: 60px; }
   .nb-ords .nb-search input { font-size: 13px !important; }
 }
 @media (max-width: 640px) { .nb-bhead { display: grid !important; gap: 0 !important; } .nb-bhead b { font-size: 16px !important; } .nb-bhead small { font-size: 11.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+
+.nb-items .item .lb { display: none; }
+/* ---- Phone: invoice step laid out as clean full-width rows, nothing overlapping ---- */
+@media (max-width: 640px) {
+  .nb-adr.inv .nb-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; } .nb-adr.inv .nb-grid > * { grid-column: 1 / -1 !important; min-width: 0; }
+  .nb-adr.inv .nb-grid > label { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; align-items: baseline; font-size: 12.5px !important; }
+  .nb-adr.inv .nb-grid > label > i { grid-column: 2; grid-row: 1; margin: 0 !important; font-size: 10.5px !important; }
+  .nb-adr.inv .nb-grid > label > input, .nb-adr.inv .nb-grid > label > .nb-auto { grid-column: 1 / -1; }
+  .nb-auto { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } .nb-auto input { min-width: 0; width: 100%; } .nb-auto button { white-space: nowrap; }
+  .nb-eway { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; } .nb-eway input { width: 100%; min-width: 0; }
+  /* transporter ID: name, then the full ID with two icon buttons */
+  .nb-tid { display: grid !important; grid-template-columns: minmax(0, 1fr) 36px 36px !important; gap: 2px 6px !important; align-items: center; padding: 8px 10px !important; }
+  .nb-tid > small { display: block !important; grid-column: 1 / -1; font-size: 10.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nb-tid code { grid-column: 1; font-size: 14px !important; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nb-tid a, .nb-tid button { width: 36px; height: 34px; min-height: 0 !important; padding: 0 !important; font-size: 0 !important; gap: 0 !important; justify-content: center; border-radius: 9px; } .nb-tid a svg, .nb-tid button svg { width: 16px; height: 16px; }
+  /* attach documents */
+  .nb-att .lead { display: flex !important; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; } .nb-att .lead b { white-space: nowrap; font-size: 13px !important; } .nb-att .lead small { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .nb-att .slot { min-height: 62px; align-content: center; } .nb-att .slot label svg { margin: 0 auto; }
+  /* products: labelled boxes */
+  .nb-items .head { align-items: center; }
+  .nb-adr.inv .nb-items .item { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1.15fr) !important; column-gap: 6px !important; row-gap: 3px !important; padding: 9px !important; position: relative; }
+  .nb-adr.inv .nb-items .item input:nth-child(1) { grid-column: 1 / -1 !important; grid-row: 1 !important; padding-right: 34px !important; margin-bottom: 4px; }
+  .nb-adr.inv .nb-items .item button { position: absolute; top: 13px; right: 13px; grid-row: auto !important; grid-column: auto !important; width: 26px; height: 26px; }
+  .nb-items .item .lb { display: block; grid-row: 2; font: 700 9.5px var(--head); font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .nb-items .item .lbq { grid-column: 1; } .nb-items .item .lbr { grid-column: 2; } .nb-items .item .lbh { grid-column: 3; }
+  .nb-adr.inv .nb-items .item input:nth-child(2) { grid-row: 3 !important; grid-column: 1 !important; } .nb-adr.inv .nb-items .item input:nth-child(3) { grid-row: 3 !important; grid-column: 2 !important; } .nb-adr.inv .nb-items .item input:nth-child(4) { grid-row: 3 !important; grid-column: 3 !important; }
+  .nb-adr.inv .nb-items .item b { grid-row: 4 !important; margin-top: 3px; }
+}

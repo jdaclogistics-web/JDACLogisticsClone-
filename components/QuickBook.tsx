@@ -668,11 +668,12 @@ export default function QuickBook() {
                 <div className="cols" aria-hidden="true"><span>Product name</span><span>Qty</span><span>Rate ₹</span><span>HSN</span><span>Amount</span><span /></div>
                 <div className="list">{items.map((x, i) => <div key={i} className="item">
                   <input value={x.name} onChange={(e) => item(i, { name: e.target.value })} placeholder="What is being shipped?" aria-label={`Product ${i + 1} name`} />
-                  <input value={x.qty} onChange={(e) => item(i, { qty: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Qty" aria-label={`Product ${i + 1} quantity`} />
-                  <input value={x.rate} onChange={(e) => item(i, { rate: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" placeholder="Rate ₹ / pc" aria-label={`Product ${i + 1} rate per piece`} />
-                  <input value={x.hsn} onChange={(e) => item(i, { hsn: e.target.value })} inputMode="numeric" placeholder="HSN (optional)" aria-label={`Product ${i + 1} HSN`} />
+                  <input value={x.qty} onChange={(e) => item(i, { qty: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="1" aria-label={`Product ${i + 1} quantity`} />
+                  <input value={x.rate} onChange={(e) => item(i, { rate: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" placeholder="0" aria-label={`Product ${i + 1} rate per piece`} />
+                  <input value={x.hsn} onChange={(e) => item(i, { hsn: e.target.value })} inputMode="numeric" placeholder="—" aria-label={`Product ${i + 1} HSN`} />
                   <b>{(+x.qty || 0) * (+x.rate || 0) > 0 ? rupee((+x.qty || 0) * (+x.rate || 0)) : "—"}</b>
                   <button type="button" aria-label={`Remove product ${i + 1}`} disabled={items.length === 1} onClick={() => putItems(items.filter((_, j) => j !== i))}><X size={14} /></button>
+                  <i className="lb lbq" aria-hidden="true">Qty</i><i className="lb lbr" aria-hidden="true">Rate ₹ / piece</i><i className="lb lbh" aria-hidden="true">HSN (optional)</i>
                 </div>)}</div>
                 <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "", rate: "" }])}>+ Add product</button>
               </div>
