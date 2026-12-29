@@ -387,7 +387,7 @@ export default function QuickBook() {
         </div>}
         {picker && <div className="nb-pickr">
           <div className="find"><div className="nb-search sm"><Search size={15} /><input value={adrQ[k]} onChange={(e) => setAdrQ({ ...adrQ, [k]: e.target.value })} placeholder="Search name, mobile, area or pincode" aria-label={`Search saved addresses for ${title.toLowerCase()}`} /></div>
-            <button type="button" className="new" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><Plus size={15} />New address</button></div>
+            <button type="button" className="new" aria-label="New address" title="New address" onClick={() => { setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); setNew(true); }}><Plus size={15} />New address</button></div>
           <div className="tabs" role="tablist">{tabs.map(([id, label, cnt]) => <button type="button" key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setAdrTab({ ...adrTab, [k]: id })}>{label}<i>{cnt}</i></button>)}</div>
           <ul>{list.slice(0, 30).map((o) => <li key={o.label + o.address + o.pin + o.phone}><button type="button" className={got && sameAddr(o, a) ? "on" : ""} onClick={() => use(o)}><b>{o.label}{o.kind === "store" && <em>Drop at store</em>}{o.uses ? <em>Used {o.uses}× · {o.last}</em> : null}</b><small>{o.name} · {o.phone} · {[o.address, o.address2].filter(Boolean).join(", ")}, {o.city} {o.pin}</small></button></li>)}
             {!list.length && <li className="note">{query ? `Nothing here for “${adrQ[k].trim()}”.` : tab === "city" ? `No saved address in ${c?.city ?? "this city"} yet.` : "No saved address yet."}</li>}</ul>
