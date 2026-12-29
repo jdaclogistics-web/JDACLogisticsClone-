@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
+import { ImageUp, Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
 import { fullName, idLine, transporterId, transporters } from "@/lib/transporters";
 import Modal from "./Modal";
 import { lookupPin } from "@/lib/pin";
 import { readCard } from "@/lib/card";
+import { parseDims, pastedImage, shotText } from "@/lib/shot";
 import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
 import { DOCS, docPage, type DocBooking, type DocKind } from "@/lib/docs";
 import { brand, partner } from "@/lib/brand";
@@ -21,7 +22,7 @@ import { useStore } from "./Store";
 // Everything here is sample data. Connect customer search, places, rates, invoice reading and booking to your API.
 
 type City = { city: string; state: string; pin: string };
-type Addr = { name: string; phone: string; address: string; address2?: string; email?: string; gstin?: string; pin: string; city: string };
+type Addr = { name: string; phone: string; address: string; address2?: string; landmark?: string; email?: string; gstin?: string; pin: string; city: string };
 type Cust = { name: string; mobile: string; email?: string; city?: string; pin?: string };
 type Saved = Addr & { label: string; uses?: number; last?: string; kind?: "pickup" | "delivery" | "store"; owner?: string };
 // Carrier APIs limit each address line. Sample limit; set it to the real API limit.
@@ -91,7 +92,7 @@ export default function QuickBook() {
   const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0), [ins, setIns] = useState<keyof typeof INS>("owner"), [markup, setMarkup] = useState(0);
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [qsel, setQsel] = useState<string[] | null>(null), [copied, setCopied] = useState("");
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
-  const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101);
+  const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101), [shot, setShot] = useState<{ at: string; pct: number } | null>(null);
   // Documents attached to the booking: goods invoice, e-way bill and shipment photos. All optional. Kept in the browser here; the server must store them against the AWB.
   type Att = { name: string; url: string; img: boolean };
   const [att, setAtt] = useState<{ inv: Att[]; eway: Att[]; photos: Att[] }>({ inv: [], eway: [], photos: [] }), [docsKept, setDocsKept] = useState<{ inv: Att[]; eway: Att[]; photos: Att[] } | null>(null);
@@ -101,7 +102,7 @@ export default function QuickBook() {
   const [invScan, setInvScan] = useState(-1), [inv, setInv] = useState<Invoice | null>(null), [invMore, setInvMore] = useState(false), [invShow, setInvShow] = useState<"auto" | "open" | "closed">("auto");
   const cardFile = useRef<HTMLInputElement>(null), [scan, setScan] = useState(-1), [cardAddr, setCardAddr] = useState<CardAddr>(null), [ewayLater, setEwayLater] = useState(false), [shipper, setShipper] = useState<Shipper>(null), [invMatch, setInvMatch] = useState(""), [idsOpen, setIdsOpen] = useState(false), [mailBox, setMailBox] = useState<{ subject: string; body: string; src: string; q?: boolean } | null>(null), [mailTo, setMailTo] = useState(""), [added, setAdded] = useState<Cust[]>([]), [idQ, setIdQ] = useState("");
   const pasteRef = useRef<(f?: File) => void>(() => {});
-  useEffect(() => { const on = (e: ClipboardEvent) => { const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/") || x.type === "application/pdf"); if (f) { e.preventDefault(); pasteRef.current(f); } }; window.addEventListener("paste", on); return () => window.removeEventListener("paste", on); }, []);
+  useEffect(() => { const on = (e: ClipboardEvent) => { if ((e.target as Element | null)?.closest?.(".nb-shot")) return; /* a screenshot pasted into an address or dimensions box is not an invoice */ const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/") || x.type === "application/pdf"); if (f) { e.preventDefault(); pasteRef.current(f); } }; window.addEventListener("paste", on); return () => window.removeEventListener("paste", on); }, []);
   const base = useBase();
   const [otp, setOtp] = useState<{ sent: boolean; code: string }>({ sent: false, code: "" }), [viaWallet, setViaWallet] = useState(false);
   const [mkOpen, setMkOpen] = useState(false), [aadhaar, setAadhaar] = useState("");
@@ -312,6 +313,10 @@ export default function QuickBook() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
     setCopied(key); setTimeout(() => setCopied(""), 2200);
   };
+  // Box sizes from pasted text or a screenshot: every "L x B x H" line becomes a row, with its quantity, the unit and the total weight when given.
+  const dimText = (text: string, from: string) => { const d = parseDims(text); if (!d.rows.length) return s.say(`No box size like 24 x 18 x 12 was found in ${from}.`); setRows(d.rows); if (d.unit) setUnit(d.unit); if (d.kg > 0) setKg(Math.round(d.kg));
+    s.say(`${d.rows.length} box ${d.rows.length === 1 ? "size" : "sizes"} filled from ${from}${d.unit ? ` in ${d.unit === "CM" ? "cm" : d.unit === "IN" ? "inches" : "feet"}` : ""}${d.kg > 0 ? `, weight ${Math.round(d.kg)} kg` : ""}. Check them.`); };
+  const dimShot = async (file?: File | null) => { if (!file) return; setShot({ at: "dims", pct: 0 }); try { dimText(await shotText(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", (pct) => setShot({ at: "dims", pct })), "the screenshot"); } catch { s.say("That picture could not be read. Try a clearer screenshot."); } setShot(null); };
   const reset = () => { setAtt({ inv: [], eway: [], photos: [] }); setDocsKept(null); setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setQSent(null); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); setShipper(null); setAdding(false); setInvMatch(""); };
   // Products carry a rate; once any rate is entered the invoice value is the sum of quantity × rate and is no longer typed by hand.
   const invTotal = fromInvoice && !!inv?.value;
@@ -349,28 +354,35 @@ export default function QuickBook() {
     // Quick fill for the new-address form: the customer's own name and mobile with one toggle, and a pasted address split into the boxes.
     const acct = cust ? sellers.find((x) => x.company === cust.name) : undefined, cName = acct?.contact ?? cust?.name ?? "", cPhone = (cust?.mobile ?? "").replace(/\D/g, "").slice(-10), same = !!cust && a.name === cName && a.phone === cPhone;
     const cut = (parts: string[]) => { let one = "", i = 0; for (; i < parts.length; i++) { const next = one ? one + ", " + parts[i] : parts[i]; if (next.length > ADDR_MAX && one) break; one = next.slice(0, ADDR_MAX); } return [one, parts.slice(i).join(", ").slice(0, ADDR_MAX)]; };
-    const smart = (raw: string) => {
-      let t = raw.replace(/\r/g, ""); const phone = t.match(/(?:\+?91[\s-]?)?([6-9]\d{9})(?!\d)/), ph = phone?.[1] ?? ""; if (phone) t = t.replace(phone[0], " ");
+    // Pasted text, or the text read from a screenshot, split into the boxes: mobile, pincode, city, name, landmark and two address lines.
+    const smart = (raw: string, from = "the pasted text") => {
+      let t = raw.replace(/\r/g, ""); const phone = t.match(/(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)/), ph = phone ? phone[1].replace(/\D/g, "") : ""; if (phone) t = t.replace(phone[0], " ");
       const pin = t.match(/(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/), pn = pin ? pin[0].replace(/\s/g, "") : ""; if (pin) t = t.replace(pin[0], " ");
-      let parts = t.split(/[\n,]+/).map((x) => x.replace(/\b(mobile|mob|phone|ph|pin ?code|pincode|pin)\b\s*[:.-]?/gi, "").replace(/\s+/g, " ").replace(/^[\s:.-]+|[\s:.-]+$/g, "")).filter(Boolean);
+      const named = t.match(/(?:^|\n)\s*(?:name|contact person|contact name|receiver|consignee|attn|kind attn)\s*[:=-]\s*([^\n,]{2,40})/i); if (named) t = t.replace(named[0], "\n");
+      let parts = t.split(/[\n,]+/).map((x) => x.replace(/\b(mobile no|mobile|mob|phone no|phone|ph|contact no|contact|whatsapp|pin ?code|pincode|pin|address|addr|delivery address|pickup address|ship to|deliver to)\b\.?\s*[:=.-]*/gi, "").replace(/\s+/g, " ").replace(/^[\s:.-]+|[\s:.-]+$/g, "")).filter((x) => x.length > 1);
       const town = cities.find((x) => x.pin === pn) ?? cities.find((x) => parts.some((q) => q.toLowerCase() === x.city.toLowerCase()));
       if (town) parts = parts.filter((q) => q.toLowerCase() !== town.city.toLowerCase() && q.toLowerCase() !== town.state.toLowerCase());
-      let name = a.name; if (!name.trim() && parts.length > 1 && !/\d/.test(parts[0]) && parts[0].length <= 40) name = parts.shift()!;
+      const lmAt = parts.findIndex((q) => /^(landmark|near|nr\.?|opp\.?|opposite|behind|beside|next to|above|below|in front of|adjacent to)\b/i.test(q)), lm = lmAt >= 0 ? parts.splice(lmAt, 1)[0].replace(/^landmark\s*[:=-]?\s*/i, "") : "";
+      let name = a.name; if (named) name = named[1].trim(); else if (!name.trim() && parts.length > 1 && !/\d/.test(parts[0]) && parts[0].length <= 40) name = parts.shift()!;
       const [l1, l2] = cut(parts);
-      setA({ ...a, name, phone: ph || a.phone, address: l1 || a.address, address2: l2 || a.address2, pin: pn || a.pin, city: town?.city ?? a.city });
-      s.say(l1 ? "Address filled from the pasted text. Check each box." : "Could not read an address from that text.");
+      const next: Addr = { ...a, name, phone: ph || a.phone, address: l1 || a.address, address2: l2 || a.address2, landmark: lm || a.landmark, pin: pn || a.pin, city: town?.city ?? a.city }; setA(next);
+      // a pincode outside the built-in list: look the town up, then set the route so prices follow the address
+      if (pn && l1) (town ? Promise.resolve(town) : lookupPin(pn)).then((tw) => { if (!tw) return; if (!town) setA({ ...next, city: tw.city }); if (!c || c.pin !== pn) (k === "pk" ? setFrom : setTo)({ ...tw, pin: pn }); });
+      s.say(l1 ? `Address filled from ${from}${lm ? ", with the landmark" : ""}. Check each box.` : `Could not read an address from ${from}.`);
+      return !!l1;
     };
+    const fromShot = async (file?: File | null) => { if (!file) return; setShot({ at: k, pct: 0 }); try { const text = await shotText(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", (pct) => setShot({ at: k, pct })); smart(text, "the screenshot"); } catch { s.say("That picture could not be read. Try a clearer screenshot."); } setShot(null); };
     const tabs: [string, string, number][] = [["city", c ? `In ${c.city}` : "This city", counts.city], ["cust", "This customer", counts.cust]];
     return (
       <div className={"nb-adr" + (got ? " ok" : "") + (active ? " open" : "")}>
         <div className="hd"><i>{got ? <Check size={12} strokeWidth={3.5} /> : n}</i><b>{title} address</b>{c && <em>{c.city} · {a.pin || c.pin}</em>}<span className="grow" />
           {got && <button type="button" aria-expanded={active} onClick={() => setAdrOpen({ pk: false, dl: false, [k]: !adrOpen[k] })}>{adrOpen[k] ? "Done" : "Change"}</button>}
           {got && !active && <button type="button" onClick={() => { setNew(true); setAdrOpen({ pk: false, dl: false }); }}>Edit</button>}</div>
-        {got && !active && <p className="sel"><b>{sel?.label ?? a.name}{fromInvoice && <em className="match">From invoice</em>}</b><small>{a.name} · {a.phone} · {[a.address, a.address2].filter(Boolean).join(", ")}, {a.city} {a.pin}</small></p>}
+        {got && !active && <p className="sel"><b>{sel?.label ?? a.name}{fromInvoice && <em className="match">From invoice</em>}</b><small>{a.name} · {a.phone} · {[a.address, a.address2, a.landmark].filter(Boolean).join(", ")}, {a.city} {a.pin}</small></p>}
         {!got && !active && <p className="wait">Next step, after the pickup address</p>}
         {active && pend[k] && !isNew && <div className="nb-prop">
           <small>Read from the invoice · not in saved addresses. {k === "pk" ? "Confirm the pickup address with the customer before using it." : "Check the delivery address with the customer, then confirm."}</small>
-          <p><b>{invCo[k] || a.name || "Name not found"}</b><span>{[a.name, a.phone || "mobile not found", [a.address, a.address2].filter(Boolean).join(", "), [a.city, a.pin].filter(Boolean).join(" "), a.gstin ? "GSTIN " + a.gstin : ""].filter(Boolean).join(" · ")}</span></p>
+          <p><b>{invCo[k] || a.name || "Name not found"}</b><span>{[a.name, a.phone || "mobile not found", [a.address, a.address2, a.landmark].filter(Boolean).join(", "), [a.city, a.pin].filter(Boolean).join(" "), a.gstin ? "GSTIN " + a.gstin : ""].filter(Boolean).join(" · ")}</span></p>
           <div><button type="button" className="nb-orange" onClick={save}>Confirm and use</button><button type="button" onClick={() => setNew(true)}>Edit</button><button type="button" onClick={() => { setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>Choose a saved address</button></div>
         </div>}
         {picker && <div className="nb-pickr">
@@ -385,12 +397,15 @@ export default function QuickBook() {
           <div className={pend[k] ? "wide nb-formhead inv" : "wide nb-formhead"}><b>{pend[k] ? `New address from invoice · ${invCo[k]}` : "New address"}</b>{pend[k] && <small>Not in saved addresses. Check each field, then verify and save.</small>}<button type="button" onClick={() => { setNew(false); setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>‹ Saved addresses</button></div>
           <div className="nb-quick">
             {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span />Same as customer<small>{cName} · {cPhone}</small></label>}
-            <input className="paste" value="" onChange={() => {}} onPaste={(e) => { e.preventDefault(); smart(e.clipboardData.getData("text")); }} placeholder="Paste a full address here to fill all the boxes" aria-label="Paste a full address to fill the form" />
+            <div className={shot?.at === k ? "nb-shot busy" : "nb-shot"}><input className="paste" value="" readOnly={shot?.at === k} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) fromShot(img); else smart(e.clipboardData.getData("text")); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); fromShot(pastedImage(e.dataTransfer)); }}
+              placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste address text or a WhatsApp screenshot here (Ctrl+V)"} aria-label="Paste an address or a screenshot of it to fill the form" />
+              <label className="up" title="Choose a screenshot or photo of the address"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { fromShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} />Upload screenshot</label></div>
           </div>
           <label>Full name<input autoFocus value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Contact person" /></label>
           <label>Mobile number<input value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="10-digit mobile" /></label>
           <label className="wide">Address line 1<i>{a.address.length}/{ADDR_MAX}</i><input value={a.address} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, address: e.target.value })} placeholder="Shop / flat no., building" /></label>
-          <label className="wide">Address line 2 (optional)<i>{(a.address2 ?? "").length}/{ADDR_MAX}</i><input value={a.address2 ?? ""} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, address2: e.target.value })} placeholder="Street, area, landmark" /></label>
+          <label className="wide">Address line 2 (optional)<i>{(a.address2 ?? "").length}/{ADDR_MAX}</i><input value={a.address2 ?? ""} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, address2: e.target.value })} placeholder="Street, area" /></label>
+          <label className="wide">Landmark (optional)<input value={a.landmark ?? ""} maxLength={ADDR_MAX} onChange={(e) => setA({ ...a, landmark: e.target.value })} placeholder="Near, opposite or behind a known place" /></label>
           <label>Pincode<input value={a.pin} onChange={(e) => { const pin = e.target.value.replace(/\D/g, "").slice(0, 6); setA({ ...a, pin }); if (pin.length === 6) lookupPin(pin).then((town) => { if (!town) return; setA({ ...a, pin, city: town.city }); if (!c || c.pin !== pin) (k === "pk" ? setFrom : setTo)(town); }); }} inputMode="numeric" placeholder="6 digits" /></label>
           <label>City<input value={a.city} onChange={(e) => setA({ ...a, city: e.target.value })} placeholder="City" /></label>
           <label>Email (optional)<input value={a.email ?? ""} onChange={(e) => setA({ ...a, email: e.target.value })} inputMode="email" placeholder="For tracking updates" /></label>
@@ -513,7 +528,9 @@ export default function QuickBook() {
             {(sheet === "dims" || sheet === "svc") && <div className="nb-inline">
               <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b>{sheet === "dims" && <div className="nb-seg fill" role="group" aria-label="Measure in">{([["CM", "cm"], ["IN", "inch"], ["FT", "feet"]] as [Unit, string][]).map(([u, l]) => <button type="button" key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => setUnit(u)}>{l}</button>)}</div>}<button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
             {sheet === "dims" && <>
-                
+                <div className={shot?.at === "dims" ? "nb-shot dm busy" : "nb-shot dm"}><input className="paste" value="" readOnly={shot?.at === "dims"} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) dimShot(img); else dimText(e.clipboardData.getData("text"), "the pasted text"); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dimShot(pastedImage(e.dataTransfer)); }}
+                  placeholder={shot?.at === "dims" ? `Reading the screenshot… ${shot.pct}%` : "Paste sizes as text or a WhatsApp screenshot here (Ctrl+V)"} aria-label="Paste box sizes or a screenshot of them" />
+                  <label className="up" title="Choose a screenshot or photo of the sizes"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { dimShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} />Upload screenshot</label></div>
                 <div className="nb-dimhead"><small>Length × Breadth × Height</small><small>Qty</small></div>
                 {rows.map((r, i) => <div key={i} className="nb-dim">
                   <i>{i + 1}</i>
