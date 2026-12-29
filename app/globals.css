@@ -1216,3 +1216,34 @@ main { padding-top: 18px; } .bar { height: 60px; }
   .nb-pickr .find .new { flex: none !important; width: 40px !important; min-width: 0 !important; height: 40px; padding: 0 !important; font-size: 0 !important; gap: 0 !important; justify-content: center; border-radius: 10px; } .nb-pickr .find .new svg { width: 18px; height: 18px; }
 }
 @media (max-width: 380px) { .nb-card .svc span { padding: 1px 2px !important; font-size: 9.5px !important; } .nb-card .amt b { font-size: 15px !important; } .nb-card .nb-book, .nb-card .nb-tick { padding: 0 9px !important; } }
+
+/* customer picked after the form was filled: keep or switch the pickup */
+.nb-swap { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; padding: 9px 11px; margin-bottom: 8px; border: 1px solid #f2cf8a; border-radius: 11px; background: #fffaf0; } .nb-swap span { display: grid; min-width: 0; } .nb-swap b { font: 800 12.5px var(--head); color: var(--ink); } .nb-swap small { font-size: 11.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-swap button { height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid #cfd8ee; background: #fff; font: 700 12px var(--head); color: var(--ink); white-space: nowrap; } .nb-swap button.use { background: var(--jb); border-color: var(--jb); color: #fff; }
+@media (max-width: 640px) {
+  .nb-swap { grid-template-columns: 1fr 1fr; } .nb-swap span { grid-column: 1 / -1; } .nb-swap small { white-space: normal; }
+  /* book panel head and the address steps */
+  .nb-bookhead, .nb-book-h { flex-wrap: wrap; } .nb-adr .hd { gap: 6px !important; flex-wrap: nowrap; } .nb-adr .hd b { font-size: 14px !important; white-space: nowrap; } .nb-adr .hd button { height: 30px !important; min-height: 0 !important; padding: 0 9px !important; font-size: 12px !important; flex: none; }
+  /* invoice details */
+  .nb-adr.inv .nb-grid > label { position: relative; } .nb-adr.inv .nb-grid > label > i { position: static !important; display: block; font-size: 10px !important; margin: -2px 0 2px; white-space: nowrap; }
+  .nb-tid { flex-wrap: nowrap !important; gap: 6px !important; } .nb-tid > small { flex: none !important; display: none; } .nb-tid code { flex: 1 1 0 !important; min-width: 0; font-size: 12.5px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nb-tid button, .nb-tid a { flex: none; min-height: 30px !important; padding: 0 8px !important; font-size: 11.5px !important; }
+  /* attach documents: three small tiles in one row */
+  .nb-att { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; } .nb-att .lead { grid-column: 1 / -1; } .nb-att .lead small { font-size: 10.5px; }
+  .nb-att .slot { padding: 6px !important; justify-items: center; text-align: center; } .nb-att .slot label { grid-template-columns: 1fr !important; justify-items: center; row-gap: 1px; } .nb-att .slot label b { font-size: 11.5px !important; white-space: normal !important; line-height: 1.15; } .nb-att .slot label small { grid-column: 1 !important; font-size: 10px !important; } .nb-att ul { justify-content: center; }
+  /* products: name on top, then quantity, rate and HSN with the line total */
+  .nb-adr.inv .nb-items .item { grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 26px !important; row-gap: 5px; padding: 7px; border: 1px solid var(--ln) !important; border-radius: 10px; background: #fafbfe; }
+  .nb-adr.inv .nb-items .item input:nth-child(1) { grid-column: 1 / 4 !important; grid-row: 1; } .nb-adr.inv .nb-items .item button { grid-row: 1 !important; grid-column: 4 !important; }
+  .nb-adr.inv .nb-items .item input:nth-child(2) { grid-row: 2 !important; grid-column: 1 !important; } .nb-adr.inv .nb-items .item input:nth-child(3) { grid-row: 2 !important; grid-column: 2 !important; } .nb-adr.inv .nb-items .item input:nth-child(4) { grid-row: 2 !important; grid-column: 3 / 5 !important; }
+  .nb-adr.inv .nb-items .item b { display: block !important; grid-row: 3 !important; grid-column: 1 / -1 !important; text-align: right; font-size: 12px !important; color: var(--jb); } .nb-adr.inv .nb-items .item b::before { content: "Line total  "; font-weight: 600; color: var(--mut); }
+  .nb-items .list { max-height: none !important; }
+  /* past bookings: same compact card as the prices */
+  .nb-ord .r1 { grid-template-columns: 32px minmax(0, 1fr) auto !important; gap: 2px 8px !important; padding: 7px 8px !important; align-items: start !important; }
+  .nb-ord .ic { width: 32px !important; height: 32px !important; grid-row: 1 / 3; align-self: center; } .nb-ord .ic small { display: none; }
+  .nb-ord .grow { grid-row: 1 / 3; } .nb-ord .grow b { font-size: 13px !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; } .nb-ord .grow > small { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px !important; line-height: 1.3; }
+  .nb-ord .amt { grid-column: 3; grid-row: 1; } .nb-ord .amt b { font-size: 15px !important; } .nb-ord .amt small { font-size: 9.5px !important; }
+  .nb-ord .act { grid-column: 3 !important; grid-row: 2; display: flex !important; gap: 4px !important; justify-content: flex-end; align-items: center; }
+  .nb-ord .nb-book { min-height: 28px !important; height: 28px; padding: 0 10px !important; font-size: 12px !important; border-radius: 8px !important; white-space: nowrap; }
+  .nb-ord .brk { min-height: 28px !important; width: 28px; padding: 0 !important; font-size: 0 !important; gap: 0 !important; border: 1px solid #d5dbe8; border-radius: 8px; } .nb-ord .brk svg { width: 14px; height: 14px; }
+  .nb-ords .nb-search input { font-size: 13px !important; }
+}
+@media (max-width: 640px) { .nb-bhead { display: grid !important; gap: 0 !important; } .nb-bhead b { font-size: 16px !important; } .nb-bhead small { font-size: 11.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
