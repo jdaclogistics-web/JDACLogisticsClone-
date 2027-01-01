@@ -1437,3 +1437,8 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-done2 .dnext { display: flex; align-items: center; gap: 14px; margin-top: 2px; margin-bottom: 14px; } .nb-done2 .dnext .nb-orange { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; } .nb-done2 .dnext a { font: 700 13px var(--head); color: var(--jb); }
 @keyframes donePop { from { transform: scale(.4); opacity: 0; } }
 @media (max-width: 640px) { .nb-done2 .dfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nb-done2 .dfacts div:nth-child(3) { border-left: 0; } .nb-done2 .dfacts div:nth-child(n+3) { border-top: 1px solid var(--ln); } .nb-done2 .dnext { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; } .nb-done2 .dnext .nb-orange { justify-content: center; } }
+
+/* Dimensions: the same quick-fill section as the address form */
+.nb-quick.dq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 10px; border-radius: 10px; background: #f4f6fb; margin: 0 0 8px; } .nb-quick.dq .nb-shot.dm { margin: 0; flex: 1 1 100%; }
+@media (max-width: 640px) { .nb-quick.dq { padding: 12px; gap: 8px; } .nb-quick.dq .nb-shot.dm { display: contents; } .nb-quick.dq .nb-shot .pb, .nb-quick.dq .nb-shot .up { flex: 1 1 0 !important; } }
+@media (max-width: 640px) { .nb-quick .pb span, .nb-quick .up span { display: block !important; } .nb-quick .pb span small, .nb-quick .up span small { margin-top: 2px; } }
