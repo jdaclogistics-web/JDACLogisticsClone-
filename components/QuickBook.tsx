@@ -56,7 +56,7 @@ export const FRANCHISE_MARGIN = 0.01;
 const PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
 // Volumetric weight = L × B × H (cm) ÷ divisor. JDAC's rule: courier ÷5000 (CFT 5), cargo ÷4500 (CFT 6), dense ÷2700 (CFT 10). Prices in this sample use the cargo figure.
 // This is the ONLY place the rule lives: every price, tile and summary reads the charged weight from divisorOf().
-const VOL_MODES: [string, number][] = [["Cargo", 4500], ["Courier · Air", 5000]];
+const VOL_MODES: [string, number][] = [["Cargo", 4500], ["Dense cargo", 2700], ["Courier · Air", 5000]];
 const DENSE_IDS: string[] = []; // no dense carrier in this sample. On the live panel each carrier's divisor comes from the vendor workspace.
 const divisorOf = (c: { id: string; mode: string }) => (c.mode === "courier" || c.mode === "air" ? 5000 : DENSE_IDS.includes(c.id) ? 2700 : VOL_DIVISOR);
 
@@ -604,9 +604,13 @@ export default function QuickBook() {
                   {unit !== "CM" && (apiBoxes[i].length_cm > 0 || apiBoxes[i].breadth_cm > 0 || apiBoxes[i].height_cm > 0) && <small className="cm">= {apiBoxes[i].length_cm} × {apiBoxes[i].breadth_cm} × {apiBoxes[i].height_cm} cm · sent to transporters in cm</small>}
                 </div>)}
                 <button type="button" className="nb-addrow" onClick={() => setRows([...rows, { l: "", b: "", h: "", q: 1 }])}>+ Add another box size</button>
-                <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${volOf(cdiv)} kg` : "—"}</b></div><div><small>You pay for{chosen ? ` · ${chosen.name}` : ""}</small><b>{cw} kg</b></div></div>
-                {vol > 0 && <ul className="nb-volm" aria-label="How the charged weight is worked out">{VOL_MODES.filter(([, d]) => d === VOL_DIVISOR || boxes === 1).map(([l, d]) => { const v = volOf(d), pay = Math.ceil(Math.max(kg, v) - 1e-9); return <li key={l} className={d === cdiv ? "on" : ""}><b>{l}</b><span>size ÷ {d} = {v} kg</span><i>pay {pay.toLocaleString("en-IN")} kg</i></li>; })}</ul>}
-                <p className="nb-hint center">{unit === "CM" ? "You pay the higher of actual and size weight." : `Type in ${unit === "IN" ? "inches" : "feet"}. We convert to cm automatically for every transporter price.`}</p>
+                {/* One small table: the weight on the scale, then what each kind of transporter charges for these sizes. */}
+                <div className="nb-wt" role="table" aria-label="Weight you pay for">
+                  <div className="act" role="row"><span>Actual weight</span><b>{kg.toLocaleString("en-IN")} kg</b></div>
+                  {vol > 0 && <div className="hd" role="row"><span>Type</span><span>By size</span><span>You pay</span></div>}
+                  {vol > 0 && VOL_MODES.filter(([, d]) => d !== 5000 || boxes === 1).map(([l, d]) => { const v = volOf(d), pay = Math.ceil(Math.max(kg, v) - 1e-9); return <div key={l} role="row" className={"r" + (d === cdiv ? " on" : "")}><span>{l}</span><span>{v.toLocaleString("en-IN")} kg</span><b>{pay.toLocaleString("en-IN")} kg</b></div>; })}
+                </div>
+                <p className="nb-hint center">{unit === "CM" ? (vol > 0 ? "You pay the higher of actual and size weight." : "Add box sizes to see the weight by size.") : `Type in ${unit === "IN" ? "inches" : "feet"}. We convert to cm automatically for every transporter price.`}</p>
               </>}
               {sheet === "svc" && <div className="nb-svcgrid">
                 <div><b>Goods payment</b><Seg v={svc.cod ? "COD" : "Prepaid"} opts={["Prepaid", "COD"]} on={(o) => setSvc({ ...svc, cod: o === "COD" })} /><small>{svc.cod ? "We collect from the buyer" : "Buyer has already paid"}</small></div>
