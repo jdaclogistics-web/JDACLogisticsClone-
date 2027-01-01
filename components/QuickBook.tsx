@@ -54,6 +54,8 @@ const TO_CM: Record<Unit, number> = { CM: 1, IN: 2.54, FT: 30.48 };
 // Franchise earns 1% of the freight for now (franchise staff are on payroll). The percentage will be set from the admin panel.
 export const FRANCHISE_MARGIN = 0.01;
 const PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
+// Volumetric weight = L × B × H (cm) ÷ divisor. JDAC's rule: courier ÷5000 (CFT 5), cargo ÷4500 (CFT 6), dense ÷2700 (CFT 10). Prices in this sample use the cargo figure.
+const VOL_MODES: [string, number, string][] = [["Courier", 5000, "÷ 5000"], ["Cargo", 4500, "÷ 4500 · used for price"], ["Dense", 2700, "÷ 2700"]];
 
 // Sample per-kg rates by mode. Icons and order follow the JDAC brand guide.
 export const modes = [
@@ -598,6 +600,7 @@ export default function QuickBook() {
                 </div>)}
                 <button type="button" className="nb-addrow" onClick={() => setRows([...rows, { l: "", b: "", h: "", q: 1 }])}>+ Add another box size</button>
                 <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${vol} kg` : "—"}</b></div><div><small>You pay for</small><b>{bill} kg</b></div></div>
+                {vol > 0 && <div className="nb-volm" role="group" aria-label="Volumetric weight by mode"><small>Volumetric weight by mode</small>{VOL_MODES.map(([l, d, note]) => <div key={l} className={d === VOL_DIVISOR ? "on" : ""}><b>{l}</b><i>{Math.round((vol * VOL_DIVISOR / d) * 100) / 100} kg</i><em>{note}</em></div>)}</div>}
                 <p className="nb-hint center">{unit === "CM" ? "Light but bulky boxes are priced by size. Leave blank if unsure." : `Type in ${unit === "IN" ? "inches" : "feet"}. We convert to cm automatically for every transporter price.`}</p>
               </>}
               {sheet === "svc" && <div className="nb-svcgrid">

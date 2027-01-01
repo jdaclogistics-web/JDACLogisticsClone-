@@ -1453,3 +1453,7 @@ main { padding-top: 18px; } .bar { height: 60px; }
   .nb-adr.inv .nb-items .item > b { grid-row: 2 / span 2 !important; grid-column: 4 !important; align-self: end; justify-self: end; text-align: right; font-size: 14px !important; padding: 0 2px 8px 0; white-space: nowrap; } .nb-adr.inv .nb-items .item > b::before { content: "Total"; font: 700 9px var(--head); color: #8a93ab; text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 9px; }
   .nb-adr.inv .nb-items .item .nb-goods { top: 48px; } .nb .nb-adr.inv .nb-items .item input { height: 36px !important; width: 100% !important; min-width: 0; }
 }
+
+/* Volumetric weight for each mode, under the three weight boxes */
+.nb-volm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; } .nb-volm > small { grid-column: 1 / -1; font: 700 10px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.nb-volm div { display: grid; gap: 1px; padding: 6px 8px; border: 1px solid var(--ln); border-radius: 9px; background: #fff; min-width: 0; } .nb-volm div.on { border-color: var(--jb); background: #f3f6fd; } .nb-volm b { font: 700 11.5px var(--head); color: var(--mut); } .nb-volm i { font: 800 14px var(--head); font-style: normal; color: var(--ink); white-space: nowrap; } .nb-volm em { font: 600 9.5px var(--head); font-style: normal; color: #8a93ab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
