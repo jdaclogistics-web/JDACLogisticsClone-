@@ -1373,7 +1373,7 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .ht .ht-pop b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
 
 /* Invoice source chooser on a phone: gallery, camera, PDF in one tap */
-.nb-src { position: fixed; inset: 0; z-index: 80; display: grid; align-items: end; } .nb-src .scrim { position: absolute; inset: 0; background: #0c1d4880; border: 0; padding: 0; }
+.nb-src { position: fixed; inset: 0; z-index: 80; display: grid; align-items: end; } .nb-src .shade { position: absolute; inset: 0; background: #0c1d4880; border: 0; padding: 0; }
 .nb-src .box { position: relative; display: grid; gap: 4px; padding: 16px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; box-shadow: 0 -10px 30px #0c1d4833; animation: srcUp .2s ease-out; color: var(--ink); }
 .nb-src .box > b { font: 800 16px var(--head); color: var(--ink); } .nb-src .box > small { font-size: 12.5px; color: #6b7794; } .nb-src .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .nb-src label { display: grid; justify-items: center; gap: 3px; padding: 14px 6px; border: 1.5px solid #cfd8ee; border-radius: 14px; background: #f8faff; color: var(--jb); cursor: pointer; text-align: center; } .nb-src label b { font: 800 14px var(--head); color: var(--ink); } .nb-src label small { font-size: 11px; color: #6b7794; } .nb-src label:active { background: #eef3fd; border-color: var(--jb); }
@@ -1387,3 +1387,4 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-items .list, .nb-items .item, .nb-adr.inv .nb-items .item { overflow: visible !important; }
 .nb-items .item .nb-goods button { width: 100% !important; height: 30px !important; white-space: nowrap; flex: none; inset: auto !important; transform: none !important; display: flex !important; grid-column: auto !important; }
 .nb-items .item .nb-goods button small { white-space: nowrap; }
+.nb-src .shade { z-index: 0; border-radius: 0; width: 100%; height: 100%; } .nb-src .box { z-index: 1; } .nb-src label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
