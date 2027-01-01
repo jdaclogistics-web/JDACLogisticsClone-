@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { ImageUp, Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X, ClipboardPaste } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
@@ -8,6 +8,7 @@ import { fullName, idLine, transporterId, transporters } from "@/lib/transporter
 import Modal from "./Modal";
 import { lookupPin } from "@/lib/pin";
 import { readCard } from "@/lib/card";
+import { COMMON, remember, shelf } from "@/lib/products";
 import { parseShipment, pastedImage, shotText, type Shipment } from "@/lib/shot";
 import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
 import { DOCS, docPage, type DocBooking, type DocKind } from "@/lib/docs";
@@ -266,6 +267,8 @@ export default function QuickBook() {
     setInvScan(-1); if (file && fileRefClear) fileRefClear();
   };
   const fileRefClear = () => { if (file.current) file.current.value = ""; };
+  // From the confirm step back to the form, nothing lost; "pk" or "dl" opens that address to change it.
+  const backTo = (k: "" | "pk" | "dl") => { setStage(""); if (k) setAdrOpen({ pk: k === "pk", dl: k === "dl" }); setTimeout(() => bookRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
   const confirm = () => {
     const bad = (a: Addr) => !a.name.trim() || a.phone.replace(/\D/g, "").length < 10 || !a.address.trim();
     const missing = !cust ? "Choose the customer" : !chosen ? "Choose a transporter" : bad(pk) ? "Fill pickup name, mobile and address" : bad(dl) ? "Fill delivery name, mobile and address" : pend.pk ? "Verify and save the pickup address read from the invoice" : pend.dl ? "Verify and save the delivery address read from the invoice" : !items.some((x) => x.name.trim()) ? "Add at least one product" : "";
@@ -281,6 +284,7 @@ export default function QuickBook() {
     const now = Date.now(), id = "JD" + String(now).slice(-10), ord = f.invNo.trim() || nextNo("ord"), asBook = (a: Addr, kind: "pickup" | "delivery"): BookAddr => ({ ...a, label: everyBook.find((o) => sameAddr(o, a))?.label ?? a.name, owner: cust?.name ?? "", kind, uses: 1, last: dayText(now + 198e5) });
     setF({ ...f, ord, invNo: f.invNo.trim() || ord }); if (!f.invNo.trim()) setSeq(seq + 1);
     if (chosen && cust) setSess([{ no: ord, awb: id, date: dayText(now + 198e5), ts: now, cust: cust.name, mobile: cust.mobile, from: asBook(pk, "pickup"), to: asBook(dl, "delivery"), kg: bill, boxes, carrier: chosen.name, mode: chosen.label, amount: chosen.total, pay: PAY[pay], status: "Booked", days: 0, rating: 0, invNo: f.invNo, value, items: items.filter((x) => x.name.trim()) }, ...sess]);
+    if (cust) remember(cust.name, items, dayText(now + 198e5));
     if (chosen) s.credit(chosen.earn, `Earning · ${ord}`);
     setAwb(id); setPaid(counter && chosen ? `${how} · ${rupee(chosen.due)} deducted from operational wallet` : how); setStage(""); setDone(true); setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); s.say("Booking confirmed. Label, LR copy and manifest are ready to share.");
   };
@@ -340,6 +344,7 @@ export default function QuickBook() {
   // Products carry a rate; once any rate is entered the invoice value is the sum of quantity × rate and is no longer typed by hand.
   const invTotal = fromInvoice && !!inv?.value;
   const putItems = (next: Item[]) => { setItems(next); const t = sumItems(next); if (!invTotal && (t > 0 || sumItems(items) > 0)) setF((v) => ({ ...v, value: t > 0 ? String(t) : "" })); };
+  const goods = useMemo(() => (cust && typeof window !== "undefined" ? shelf()[cust.name] ?? [] : []), [cust, awb]);
   const item = (i: number, patch: Partial<Item>) => putItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x))), priced = sumItems(items) > 0 && !invTotal;
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -698,8 +703,9 @@ export default function QuickBook() {
               <div className="wide nb-items">
                 <div className="head"><b>Products <i>{items.filter((x) => x.name.trim()).length}</i></b><small>{items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs{priced ? ` · ${rupee(sumItems(items))}` : ""}</small></div>
                 <div className="cols" aria-hidden="true"><span>Product name</span><span>Qty</span><span>Rate ₹</span><span>HSN</span><span>Amount</span><span /></div>
+                <datalist id="nb-goods">{goods.map((q) => <option key={"m" + q.name} value={q.name} label={`Shipped ${q.times} ${q.times === 1 ? "time" : "times"} for ${cust?.name ?? ""}`} />)}{COMMON.filter((q) => !goods.some((m) => m.name.toLowerCase() === q.toLowerCase())).map((q) => <option key={q} value={q} />)}</datalist>
                 <div className="list">{items.map((x, i) => <div key={i} className="item">
-                  <input value={x.name} onChange={(e) => item(i, { name: e.target.value })} placeholder="What is being shipped?" aria-label={`Product ${i + 1} name`} />
+                  <input value={x.name} onChange={(e) => { const v = e.target.value, hit = goods.find((q) => q.name === v); item(i, hit ? { name: v, rate: x.rate || hit.rate, hsn: x.hsn || hit.hsn } : { name: v }); }} placeholder="What is being shipped?" list="nb-goods" autoComplete="off" aria-label={`Product ${i + 1} name`} />
                   <input value={x.qty} onChange={(e) => item(i, { qty: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="1" aria-label={`Product ${i + 1} quantity`} />
                   <input value={x.rate} onChange={(e) => item(i, { rate: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" placeholder="0" aria-label={`Product ${i + 1} rate per piece`} />
                   <input value={x.hsn} onChange={(e) => item(i, { hsn: e.target.value })} inputMode="numeric" placeholder="—" aria-label={`Product ${i + 1} HSN`} />
@@ -744,7 +750,7 @@ export default function QuickBook() {
             <ul>{transporters.filter(([n]) => n.toLowerCase().includes(idQ.trim().toLowerCase())).map(([n, id]) => <li key={n} className={n === chosen?.name ? "on" : ""}><b>{n}</b><code>{id}</code><button type="button" onClick={() => copy("id" + n, id)}>{copied === "id" + n ? "Copied" : "Copy"}</button></li>)}</ul></div>
         </Modal>}
         {chosen && !done && stage && <div className="nb-paystep" ref={payRef}>
-          <div className="nb-bhead"><b>Confirm booking</b><small>Check the details, choose how the customer pays, then book.</small></div>
+          <div className="nb-bhead bk"><b>Confirm booking</b><small>Check the details, choose how the customer pays, then book.</small><button type="button" className="nb-back" onClick={() => backTo("")}>‹ Edit details</button></div>
           <dl className="nb-sum">
             <div><dt>Customer</dt><dd>{cust?.name}</dd></div>
             <div><dt>Transporter</dt><dd>{fullName(chosen.name)}</dd></div>
@@ -752,6 +758,10 @@ export default function QuickBook() {
             <div><dt>Shipment</dt><dd>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</dd></div>
             <div className="amt"><dt>Amount · GST included</dt><dd>{rupee(chosen.total)}</dd></div>
           </dl>
+          <div className="nb-sumadr">
+            <p><b>Pickup</b><span>{[pk.name, pk.address, pk.address2, pk.landmark, `${pk.city} ${pk.pin}`].filter(Boolean).join(", ")}</span><button type="button" onClick={() => backTo("pk")}>Change</button></p>
+            <p><b>Delivery</b><span>{[dl.name, dl.address, dl.address2, dl.landmark, `${dl.city} ${dl.pin}`].filter(Boolean).join(", ")}</span><button type="button" onClick={() => backTo("dl")}>Change</button></p>
+          </div>
           {/* The payment step follows the freight mode: Pay after pickup, Prepaid or To pay. It can be changed here. */}
           <div className="nb-paymode" role="group" aria-label="How the customer pays">
             {(() => { const L = chosen.total + (pay === "prepaid" ? chosen.off0 : 0) - (pay === "topay" ? TO_PAY_CHARGE : 0), P = L - chosen.off0, T = L + TO_PAY_CHARGE, tp = canToPay(chosen), w = sellers.find((x) => x.mobile === cust?.mobile)?.wallet ?? 0;

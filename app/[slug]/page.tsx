@@ -14,6 +14,7 @@ import { BillCharges, BillInvoices, BillPassbook, BillRecharges } from "@/compon
 import { BankSettings, Earnings, Onboard } from "@/components/FranchiseDesk";
 import { KycAll, KycApproved, KycPending } from "@/components/KycDesk";
 import { ChargeList, Tickets } from "@/components/Support";
+import Products from "@/components/Products";
 import Settings from "@/components/Settings";
 
 export const dynamicParams = false;
@@ -22,7 +23,7 @@ const custom: Record<string, () => React.ReactNode> = {
   "create-order": QuickBook, "freight-calculator": QuickBook, "all-orders": Orders, "bulk-orders": BulkBook, "bulk-pickup": BulkBook, "bulk-pickup-requests": BulkBook, "ndr-orders": NdrDesk, "weight-discrepancies": WeightDesk,
   "pickup-requests": Pickups, "onboard-contacts": Onboard, withdrawals: Earnings, "onboarding-settings": BankSettings,
   "billing-invoice-report": BillInvoices, "shipping-charge-report": BillCharges, passbook: BillPassbook, "recharge-history": BillRecharges,
-  "cod-remittance": CodDesk, "cod-payout": CodDesk, "customer-list": Customers, warehouse: Warehouses, "pending-customer": KycPending, "approved-customer": KycApproved, "kyc-request": KycAll,
+  "cod-remittance": CodDesk, "cod-payout": CodDesk, "customer-list": Customers, warehouse: Warehouses, products: Products, "pending-customer": KycPending, "approved-customer": KycApproved, "kyc-request": KycAll,
   staff: Staff, role: Roles, "order-report": Reports, "user-wise-report": Reports, "ndr-report": Reports, "support-tickets": Tickets, "other-charges-master": ChargeList, settings: Settings,
 };
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
