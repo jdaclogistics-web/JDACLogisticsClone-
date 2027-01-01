@@ -346,15 +346,6 @@ export default function QuickBook() {
   const invTotal = fromInvoice && !!inv?.value;
   const putItems = (next: Item[]) => { setItems(next); const t = sumItems(next); if (!invTotal && (t > 0 || sumItems(items) > 0)) setF((v) => ({ ...v, value: t > 0 ? String(t) : "" })); };
   const goods = useMemo(() => (cust && typeof window !== "undefined" ? shelf()[cust.name] ?? [] : []), [cust, awb]);
-  // Switching cm / inch / feet keeps the same boxes: the numbers already typed are converted, not re-read in the new unit.
-  const cmSnap = useRef<{ key: string; cm: number[][] } | null>(null);
-  const changeUnit = (u: Unit) => {
-    if (u === unit) return; const key = (rs: typeof rows, un: Unit) => un + rs.map((r) => [r.l, r.b, r.h].join("x")).join("|");
-    // the exact cm sizes are remembered, so going cm to inch and back returns the same numbers
-    const cm = cmSnap.current?.key === key(rows, unit) ? cmSnap.current.cm : rows.map((r) => [r.l, r.b, r.h].map((v) => (+v || 0) * TO_CM[unit]));
-    const next = rows.map((r, i) => { const f = (n: number, old: string) => (n > 0 ? String(Math.round((n / TO_CM[u]) * 100) / 100) : old); return { ...r, l: f(cm[i][0], r.l), b: f(cm[i][1], r.b), h: f(cm[i][2], r.h) }; });
-    cmSnap.current = { key: key(next, u), cm }; setRows(next); setUnit(u);
-  };
   const item = (i: number, patch: Partial<Item>) => putItems(items.map((x, j) => (j === i ? { ...x, ...patch } : x))), priced = sumItems(items) > 0 && !invTotal;
   const row = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -565,7 +556,7 @@ export default function QuickBook() {
 
             <div className="nb-two">
               <button type="button" className={"nb-tile" + (edit === "kg" ? " on" : "") + (miss.kg ? " need" : "")} onClick={() => { setEdit(edit === "kg" ? "" : "kg"); setMiss({ ...miss, kg: false }); }}><small>Total weight</small><b>{kg} <i>kg</i></b><span>{miss.kg ? "Not on invoice · check" : bill > kg ? `Charged for ${bill} kg by size` : "tap to change"}</span></button>
-              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => { setEdit(edit === "boxes" ? "" : "boxes"); setMiss({ ...miss, boxes: false }); }}><small>Total boxes</small><b>{boxes} <i>{boxes === 1 ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · check" : `≈ ${Math.round((kg / Math.max(boxes, 1)) * 10) / 10} kg each`}</span></button>
+              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => { setEdit(edit === "boxes" ? "" : "boxes"); setMiss({ ...miss, boxes: false }); }}><small>Total boxes</small><b>{boxes} <i>{boxes === 1 ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · check" : `≈ ${Math.round((bill / Math.max(boxes, 1)) * 10) / 10} kg each${bill > kg ? " · charged" : ""}`}</span></button>
             </div>
             {edit === "kg" && <div className="nb-edit">
               <div><button type="button" aria-label="Less weight" onClick={() => setKg(Math.max(1, kg - 5))}><Minus size={16} /></button><label><input value={kg} onChange={(e) => setKg(Math.max(0, Math.min(20000, +e.target.value.replace(/\D/g, "") || 0)))} inputMode="numeric" aria-label="Total weight in kg" /><i>kg</i></label><button type="button" aria-label="More weight" onClick={() => setKg(kg + 5)}><Plus size={16} /></button></div>
@@ -585,7 +576,7 @@ export default function QuickBook() {
               <button type="button" className={sheet === "svc" ? "nb-link on" : "nb-link"} aria-expanded={sheet === "svc"} onClick={() => setSheet(sheet === "svc" ? "" : "svc")}><span className="ic"><SlidersHorizontal size={17} /></span><span><b>Services</b><small>{svcNote}</small></span><ChevronRight size={15} className="chev" /></button>
             </div>
             {(sheet === "dims" || sheet === "svc") && <div className="nb-inline">
-              <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b>{sheet === "dims" && <div className="nb-seg fill" role="group" aria-label="Measure in">{([["CM", "cm"], ["IN", "inch"], ["FT", "feet"]] as [Unit, string][]).map(([u, l]) => <button type="button" key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => changeUnit(u)}>{l}</button>)}</div>}<button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
+              <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b>{sheet === "dims" && <div className="nb-seg fill" role="group" aria-label="Measure in">{([["CM", "cm"], ["IN", "inch"], ["FT", "feet"]] as [Unit, string][]).map(([u, l]) => <button type="button" key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => setUnit(u)}>{l}</button>)}</div>}<button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
             {sheet === "dims" && <>
                 <div className="nb-quick dq"><div className="qh"><b>Fill sizes in one tap</b><small>Or type them below.</small><HowTo kind="dims" /></div>
                 <div className={shot?.at === "dims" ? "nb-shot dm busy" : "nb-shot dm"}><input className="paste" value="" readOnly={shot?.at === "dims"} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) dimShot(img); else dimText(e.clipboardData.getData("text"), "the pasted text"); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dimShot(pastedImage(e.dataTransfer)); }}
