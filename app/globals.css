@@ -1463,3 +1463,7 @@ main { padding-top: 18px; } .bar { height: 60px; }
   .nb .nb-dim input { font-size: 13px !important; padding: 0 2px !important; min-width: 0; letter-spacing: -.01em; } .nb-dim { gap: 4px !important; } .nb-dim > span { flex: none; font-size: 10px; } .nb-dim .qty button { width: 24px !important; } .nb-dim .qty b { min-width: 18px; }
   .nb-quick .qh { padding-right: 122px !important; min-height: 30px; } .nb-quick .qh b { white-space: normal !important; line-height: 1.2; }
 }
+
+.nb-card .amt small u { text-decoration: none; font-weight: 800; color: var(--ink); } .nb-volm em { white-space: normal !important; }
+
+.nb-card .amt small { white-space: nowrap; font-variant-numeric: tabular-nums; } .nb-card .amt { min-width: 0; }

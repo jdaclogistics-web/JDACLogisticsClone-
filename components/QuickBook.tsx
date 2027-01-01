@@ -55,7 +55,10 @@ const TO_CM: Record<Unit, number> = { CM: 1, IN: 2.54, FT: 30.48 };
 export const FRANCHISE_MARGIN = 0.01;
 const PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
 // Volumetric weight = L × B × H (cm) ÷ divisor. JDAC's rule: courier ÷5000 (CFT 5), cargo ÷4500 (CFT 6), dense ÷2700 (CFT 10). Prices in this sample use the cargo figure.
-const VOL_MODES: [string, number, string][] = [["Courier", 5000, "÷ 5000"], ["Cargo", 4500, "÷ 4500 · used for price"], ["Dense", 2700, "÷ 2700"]];
+// This is the ONLY place the rule lives: every price, tile and summary reads the charged weight from divisorOf().
+const VOL_MODES: [string, number, string][] = [["Courier · Air", 5000, "÷ 5000"], ["Cargo", 4500, "÷ 4500"], ["Dense · 10 CFT", 2700, "÷ 2700"]];
+const DENSE_IDS = ["delhivery"]; // sample mapping: the Delhivery 10 CFT service. The live list comes from the rate card.
+const divisorOf = (c: { id: string; mode: string }) => (c.mode === "courier" || c.mode === "air" ? 5000 : DENSE_IDS.includes(c.id) ? 2700 : VOL_DIVISOR);
 
 // Sample per-kg rates by mode. Icons and order follow the JDAC brand guide.
 export const modes = [
@@ -156,18 +159,20 @@ export default function QuickBook() {
   // Packaging and floor delivery are done by the transporter (the vendor), not by a booking-only franchise: the charge goes to the transporter and
   // only transporters that offer the service are listed. A franchise that is also a pickup / delivery agency would appear here as a vendor later.
   const mine: [string, number][] = [];
-  if (svc.pack) extras.push([`Packaging by transporter · ₹${PACK_PER_KG}/kg`, PACK_PER_KG * bill]);
-  if (floors) extras.push([`Floor delivery by transporter · ${floors} × ₹${FLOOR_PER_KG}/kg`, FLOOR_PER_KG * bill * floors]);
-  const fees = extras.reduce((n, x) => n + x[1], 0), own = mine.reduce((n, x) => n + x[1], 0);
+  const flat = extras.reduce((n, x) => n + x[1], 0), own = mine.reduce((n, x) => n + x[1], 0);
+  // charged weight for one transporter: the higher of actual and its own volumetric weight, rounded up to a full kg
+  const volOf = (d: number) => Math.round(((vol * VOL_DIVISOR) / d) * 100) / 100, billOf = (c: { id: string; mode: string }) => Math.ceil(Math.max(kg, volOf(divisorOf(c))) - 1e-9);
   const all = carriers.filter((c) => (c.mode !== "courier" || boxes === 1) && (!svc.pack || PACKERS.includes(c.id)) && (!floors || FLOORS.includes(c.id)) && (pay !== "topay" || canToPay(c))).map((c) => {
-    const m = modes.find((x) => x.id === c.mode)!, list = Math.round(c.kg * bill * [0.7, 0.85, 1][zone]), up = Math.round((list * markup) / 100), off = pay === "prepaid" ? Math.round((list + up) * PREPAID_DISCOUNT) : 0, freight = list + up - off;
-    const lines: [string, number][] = [["Base freight", list / (1 + GST)], ["GST 18% (included)", list - list / (1 + GST)], ...(up ? [[`Your markup ${markup > 0 ? "+" : ""}${markup}%`, up] as [string, number]] : []), ...(off ? [[`Prepaid discount ${PREPAID_DISCOUNT * 100}%`, -off] as [string, number]] : []), ...extras, ...mine];
-    return { ...c, icon: m.icon, color: m.color, label: m.label, off0: Math.round((list + up) * PREPAID_DISCOUNT), total: freight + fees + own, due: freight + fees - up, pre: freight + fees + own - (off ? 0 : Math.round((list + up) * PREPAID_DISCOUNT)), earn: Math.round(list * FRANCHISE_MARGIN) + up + own, eta: c.days[zone], lines };
+    const wt = billOf(c), byKg: [string, number][] = [...(svc.pack ? [[`Packaging by transporter · ₹${PACK_PER_KG}/kg`, PACK_PER_KG * wt] as [string, number]] : []), ...(floors ? [[`Floor delivery by transporter · ${floors} × ₹${FLOOR_PER_KG}/kg`, FLOOR_PER_KG * wt * floors] as [string, number]] : [])], fees = flat + byKg.reduce((n, x) => n + x[1], 0);
+    const m = modes.find((x) => x.id === c.mode)!, list = Math.round(c.kg * wt * [0.7, 0.85, 1][zone]), up = Math.round((list * markup) / 100), off = pay === "prepaid" ? Math.round((list + up) * PREPAID_DISCOUNT) : 0, freight = list + up - off;
+    const lines: [string, number][] = [["Base freight", list / (1 + GST)], ["GST 18% (included)", list - list / (1 + GST)], ...(up ? [[`Your markup ${markup > 0 ? "+" : ""}${markup}%`, up] as [string, number]] : []), ...(off ? [[`Prepaid discount ${PREPAID_DISCOUNT * 100}%`, -off] as [string, number]] : []), ...extras, ...byKg, ...mine];
+    return { ...c, wt, div: divisorOf(c), icon: m.icon, color: m.color, label: m.label, off0: Math.round((list + up) * PREPAID_DISCOUNT), total: freight + fees + own, due: freight + fees - up, pre: freight + fees + own - (off ? 0 : Math.round((list + up) * PREPAID_DISCOUNT)), earn: Math.round(list * FRANCHISE_MARGIN) + up + own, eta: c.days[zone], lines };
   });
   // Transporter rating = average of the stars this franchise gave on delivered shipments (including ones rated in this session), with the count.
   const rated = [...sess, ...allPast].reduce<Record<string, [number, number]>>((m, o) => { const v = stars[o.awb] ?? o.rating; if (v) { const x = m[o.carrier] ?? [0, 0]; m[o.carrier] = [x[0] + v, x[1] + 1]; } return m; }, {});
   const sorted = [...all].sort((a, b) => (sort === "cheap" ? a.total - b.total : a.rank - b.rank)), cheapest = [...all].sort((a, b) => a.total - b.total)[0]?.id;
   const shown = sorted.filter((r) => filter === "all" || r.mode === filter), chosen = all.find((r) => r.id === pick), ready = !!from && !!to && bill > 0;
+  const cw = chosen?.wt ?? bill, cdiv = chosen?.div ?? VOL_DIVISOR;
   const route = from && to ? `${from.city} → ${to.city}` : "", short = chosen ? Math.max(0, Math.round((chosen.due - s.op) * 100) / 100) : 0;
   const matches = find.trim().length > 1 ? sellers.filter((x) => (x.company + x.contact + x.mobile + x.city + x.pin).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 8) : sellers.slice(0, 6);
   const places = q.trim() ? cities.filter((c) => c.city.toLowerCase().includes(q.trim().toLowerCase()) || c.pin.startsWith(q.trim())) : cities;
@@ -286,7 +291,7 @@ export default function QuickBook() {
     setDocsKept(att);
     const now = Date.now(), id = "JD" + String(now).slice(-10), ord = f.invNo.trim() || nextNo("ord"), asBook = (a: Addr, kind: "pickup" | "delivery"): BookAddr => ({ ...a, label: everyBook.find((o) => sameAddr(o, a))?.label ?? a.name, owner: cust?.name ?? "", kind, uses: 1, last: dayText(now + 198e5) });
     setF({ ...f, ord, invNo: f.invNo.trim() || ord }); if (!f.invNo.trim()) setSeq(seq + 1);
-    if (chosen && cust) setSess([{ no: ord, awb: id, date: dayText(now + 198e5), ts: now, cust: cust.name, mobile: cust.mobile, from: asBook(pk, "pickup"), to: asBook(dl, "delivery"), kg: bill, boxes, carrier: chosen.name, mode: chosen.label, amount: chosen.total, pay: PAY[pay], status: "Booked", days: 0, rating: 0, invNo: f.invNo, value, items: items.filter((x) => x.name.trim()) }, ...sess]);
+    if (chosen && cust) setSess([{ no: ord, awb: id, date: dayText(now + 198e5), ts: now, cust: cust.name, mobile: cust.mobile, from: asBook(pk, "pickup"), to: asBook(dl, "delivery"), kg: chosen.wt, boxes, carrier: chosen.name, mode: chosen.label, amount: chosen.total, pay: PAY[pay], status: "Booked", days: 0, rating: 0, invNo: f.invNo, value, items: items.filter((x) => x.name.trim()) }, ...sess]);
     if (cust) remember(cust.name, items, dayText(now + 198e5));
     if (chosen) s.credit(chosen.earn, `Earning · ${ord}`);
     setAwb(id); setPaid(counter && chosen ? `${how} · ${rupee(chosen.due)} deducted from operational wallet` : how); setStage(""); setDone(true); setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); s.say("Booking confirmed. Label, LR copy and manifest are ready to share.");
@@ -298,13 +303,13 @@ export default function QuickBook() {
   const myPhone = brand.phone; // JDAC's single company number (lib/brand.ts), the same on every quotation
   const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   const quoteText = ["*JDAC Logistics* · The Logistics Aggregator", "*Freight quotation* · " + today, "",
-    cust ? `*For:* ${cust.name}` : "", `*From:* ${from?.city}, ${from?.state} - ${from?.pin}`, `*To:* ${to?.city}, ${to?.state} - ${to?.pin}`, `*Shipment:* ${bill} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, value ? `*Invoice value:* ${rupee(value)}` : "", "",
+    cust ? `*For:* ${cust.name}` : "", `*From:* ${from?.city}, ${from?.state} - ${from?.pin}`, `*To:* ${to?.city}, ${to?.state} - ${to?.pin}`, `*Shipment:* ${cw} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, value ? `*Invoice value:* ${rupee(value)}` : "", "",
     quoted.length > 1 ? `*${quoted.length} options*` : "*Price*",
     ...quoted.flatMap((r, i) => [`${quoted.length > 1 ? i + 1 + ". " : ""}*${r.name}* (${r.label})`, `   ${rupee(r.total)} incl. GST · ${r.eta}`, `   ${r.door[0] ? "Door pickup" : "Self drop"} → ${r.door[1] ? "Door delivery" : "Self collect"}`]), "",
     "*Terms*", "• Prices include GST.", pay === "prepaid" ? `• Prepaid: ${PREPAID_DISCOUNT * 100}% discount applied.` : pay === "topay" ? "• To pay: the receiver pays at delivery." : "• Payment after pickup.", "• Final charge is on the weight checked at our warehouse.", "",
     `To book, reply here${myPhone.trim() ? ` or call ${myPhone.trim()}` : ""}.`, `${partner.name}, JDAC Franchise ${partner.city}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
   const payLink = "https://rzp.io/l/sample-link";
-  const payText = chosen ? ["*JDAC Logistics* · Payment request", "", cust ? `*For:* ${cust.name}` : "", `*Route:* ${from?.city} ${from?.pin} → ${to?.city} ${to?.pin}`, `*Shipment:* ${bill} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, f.invNo ? `*Invoice / order no.:* ${f.invNo}` : "", `*Amount:* ${rupee(chosen.total)} (GST included)`, "", `Pay securely here: ${payLink}`, "Card, UPI and net banking accepted.", "", `${partner.name}, JDAC Franchise ${partner.city}${myPhone.trim() ? " · " + myPhone.trim() : ""}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n") : "";
+  const payText = chosen ? ["*JDAC Logistics* · Payment request", "", cust ? `*For:* ${cust.name}` : "", `*Route:* ${from?.city} ${from?.pin} → ${to?.city} ${to?.pin}`, `*Shipment:* ${cw} kg, ${boxes} ${boxes === 1 ? "box" : "boxes"}`, f.invNo ? `*Invoice / order no.:* ${f.invNo}` : "", `*Amount:* ${rupee(chosen.total)} (GST included)`, "", `Pay securely here: ${payLink}`, "Card, UPI and net banking accepted.", "", `${partner.name}, JDAC Franchise ${partner.city}${myPhone.trim() ? " · " + myPhone.trim() : ""}`, "www.jdac.in"].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n") : "";
   const wa = (text: string) => `https://wa.me/${cust ? "91" + cust.mobile.replace(/\D/g, "").slice(-10) : ""}?text=${encodeURIComponent(text)}`;
   const plain = (t: string) => t.replace(/\*/g, "");
   const bookText = (b: DocBooking) => ["*JDAC Logistics* · Booking confirmed", "", `*AWB:* ${b.awb}`, `*Order no.:* ${b.no}`, `*Transporter:* ${fullName(b.carrier)}`, `*Route:* ${b.from.city} ${b.from.pin} → ${b.to.city} ${b.to.pin}`,
@@ -476,7 +481,7 @@ export default function QuickBook() {
   const pastDoc = (o: Past): DocBooking => ({ awb: o.awb, no: o.no, date: o.date, carrier: o.carrier, mode: o.mode, cust: o.cust, from: o.from, to: o.to, kg: o.kg, boxes: o.boxes, invNo: o.invNo, value: o.value, eway: "", goods: "As per invoice", total: o.amount, pay: o.pay, cod: 0, franchise });
   const named = items.filter((x) => x.name.trim());
   const cur: DocBooking | null = done && chosen ? { awb, no: f.ord, date: dayText(Date.now() + 198e5), carrier: chosen.name, mode: chosen.label, cust: cust?.name ?? "", from: { ...pk, label: everyBook.find((o) => sameAddr(o, pk))?.label }, to: { ...dl, label: everyBook.find((o) => sameAddr(o, dl))?.label },
-    kg: bill, boxes, invNo: f.invNo, value, eway: f.eway, goods: named.slice(0, 3).map((x) => `${x.name} × ${x.qty}`).join(", ") + (named.length > 3 ? ` + ${named.length - 3} more` : ""), total: chosen.total, pay: PAY[pay], cod: svc.cod ? +f.cod || 0 : 0, franchise } : null;
+    kg: cw, boxes, invNo: f.invNo, value, eway: f.eway, goods: named.slice(0, 3).map((x) => `${x.name} × ${x.qty}`).join(", ") + (named.length > 3 ? ` + ${named.length - 3} more` : ""), total: chosen.total, pay: PAY[pay], cod: svc.cod ? +f.cod || 0 : 0, franchise } : null;
   const [docView, setDocView] = useState<{ kind: DocKind; b: DocBooking } | null>(null);
   const openDoc = (kind: DocKind, b: DocBooking) => setDocView({ kind, b });
   const printDoc = (kind: DocKind, b: DocBooking) => window.open(URL.createObjectURL(new Blob([docPage(kind, b)], { type: "text/html" })), "_blank");
@@ -557,8 +562,8 @@ export default function QuickBook() {
             </div>
 
             <div className="nb-two">
-              <button type="button" className={"nb-tile" + (edit === "kg" ? " on" : "") + (miss.kg ? " need" : "")} onClick={() => { setEdit(edit === "kg" ? "" : "kg"); setMiss({ ...miss, kg: false }); }}><small>Total weight</small><b>{kg} <i>kg</i></b><span>{miss.kg ? "Not on invoice · check" : bill > kg ? `Charged for ${bill} kg by size` : "tap to change"}</span></button>
-              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => { setEdit(edit === "boxes" ? "" : "boxes"); setMiss({ ...miss, boxes: false }); }}><small>Total boxes</small><b>{boxes} <i>{boxes === 1 ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · check" : `≈ ${Math.round((bill / Math.max(boxes, 1)) * 10) / 10} kg each${bill > kg ? " · charged" : ""}`}</span></button>
+              <button type="button" className={"nb-tile" + (edit === "kg" ? " on" : "") + (miss.kg ? " need" : "")} onClick={() => { setEdit(edit === "kg" ? "" : "kg"); setMiss({ ...miss, kg: false }); }}><small>Total weight</small><b>{kg} <i>kg</i></b><span>{miss.kg ? "Not on invoice · check" : cw > kg ? `Charged ${cw} kg by size${chosen ? "" : " · cargo"}` : "tap to change"}</span></button>
+              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => { setEdit(edit === "boxes" ? "" : "boxes"); setMiss({ ...miss, boxes: false }); }}><small>Total boxes</small><b>{boxes} <i>{boxes === 1 ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · check" : `≈ ${Math.round((cw / Math.max(boxes, 1)) * 10) / 10} kg each${cw > kg ? " · charged" : ""}`}</span></button>
             </div>
             {edit === "kg" && <div className="nb-edit">
               <div><button type="button" aria-label="Less weight" onClick={() => setKg(Math.max(1, kg - 5))}><Minus size={16} /></button><label><input value={kg} onChange={(e) => setKg(Math.max(0, Math.min(20000, +e.target.value.replace(/\D/g, "") || 0)))} inputMode="numeric" aria-label="Total weight in kg" /><i>kg</i></label><button type="button" aria-label="More weight" onClick={() => setKg(kg + 5)}><Plus size={16} /></button></div>
@@ -599,8 +604,8 @@ export default function QuickBook() {
                   {unit !== "CM" && (apiBoxes[i].length_cm > 0 || apiBoxes[i].breadth_cm > 0 || apiBoxes[i].height_cm > 0) && <small className="cm">= {apiBoxes[i].length_cm} × {apiBoxes[i].breadth_cm} × {apiBoxes[i].height_cm} cm · sent to transporters in cm</small>}
                 </div>)}
                 <button type="button" className="nb-addrow" onClick={() => setRows([...rows, { l: "", b: "", h: "", q: 1 }])}>+ Add another box size</button>
-                <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${vol} kg` : "—"}</b></div><div><small>You pay for</small><b>{bill} kg</b></div></div>
-                {vol > 0 && <div className="nb-volm" role="group" aria-label="Volumetric weight by mode"><small>Volumetric weight by mode</small>{VOL_MODES.map(([l, d, note]) => <div key={l} className={d === VOL_DIVISOR ? "on" : ""}><b>{l}</b><i>{Math.round((vol * VOL_DIVISOR / d) * 100) / 100} kg</i><em>{note}</em></div>)}</div>}
+                <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${volOf(cdiv)} kg` : "—"}</b></div><div><small>You pay for{chosen ? ` · ${chosen.name}` : ""}</small><b>{cw} kg</b></div></div>
+                {vol > 0 && <div className="nb-volm" role="group" aria-label="Volumetric weight by mode"><small>Volumetric weight by mode</small>{VOL_MODES.map(([l, d, note]) => <div key={l} className={d === cdiv ? "on" : ""}><b>{l}</b><i>{volOf(d)} kg</i><em>{note} · pay {Math.ceil(Math.max(kg, volOf(d)) - 1e-9)} kg</em></div>)}</div>}
                 <p className="nb-hint center">{unit === "CM" ? "Light but bulky boxes are priced by size. Leave blank if unsure." : `Type in ${unit === "IN" ? "inches" : "feet"}. We convert to cm automatically for every transporter price.`}</p>
               </>}
               {sheet === "svc" && <div className="nb-svcgrid">
@@ -661,7 +666,7 @@ export default function QuickBook() {
               <div className="grow"><b>{r.name}{r.id === cheapest && <i className="flag">Cheapest</i>}</b>
                 <p className="rt">{rated[r.name] ? <small className="rate" title={`${rated[r.name][1]} ratings from your delivered shipments`}><Star size={11} fill="currentColor" />{(rated[r.name][0] / rated[r.name][1]).toFixed(1)}<i>({rated[r.name][1]})</i></small> : <small className="norate">No ratings yet</small>}<small><Clock size={11} />{r.eta}</small></p>
                 <p className="svc"><span className={r.door[0] ? "door" : "self"}>{r.door[0] ? <Truck size={12} /> : <Package size={12} />}{r.door[0] ? "Door pickup" : "Self drop"}</span><i>→</i><span className={r.door[1] ? "door" : "self"}>{r.door[1] ? <Truck size={12} /> : <Package size={12} />}{r.door[1] ? "Door delivery" : "Self collect"}</span></p></div>
-              <div className="amt"><b>{rupee(r.total)}</b><small>₹{(r.total / bill).toFixed(2)}/kg · GST incl.</small></div>
+              <div className="amt"><b>{rupee(r.total)}</b><small title={`Charged weight ${r.wt} kg (volumetric ÷ ${r.div}) at ₹${(r.total / r.wt).toFixed(2)} per kg, GST included`}><u>{r.wt.toLocaleString("en-IN")} kg</u> × ₹{(r.total / r.wt).toFixed(2)}</small></div>
               <div className="act">{quote ? <button type="button" role="checkbox" aria-checked={qIds.includes(r.id)} className={qIds.includes(r.id) ? "nb-tick on" : "nb-tick"} onClick={() => qToggle(r.id)}>{qIds.includes(r.id) ? <><Check size={14} strokeWidth={3} />Added</> : "+ Quote"}</button> : <button type="button" className="nb-book" onClick={() => book(r.id)}>{chosen?.id === r.id ? "Selected ✓" : "Book ›"}</button>}<button type="button" className="brk" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? "" : r.id)}>Breakup <ChevronDown size={12} /></button></div></div>
             {open === r.id && <ul className="brkup"><li><span>Transporter type</span><b>{r.badge}</b></li>{r.lines.map(([l, v]) => <li key={l}><span>{l}</span><b>{v < 0 ? "− " + rupee(-v) : rupee(v)}</b></li>)}
               <li className="tot"><span>Total · customer pays</span><b>{rupee(r.total)}</b></li>
@@ -738,7 +743,7 @@ export default function QuickBook() {
             </div>}</div>
           </div>
           <div className="nb-pay">
-            <div className="grow"><b>{chosen.name} · {route}</b><small>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {chosen.door[0] ? "Door pickup" : "Self drop"} › {chosen.door[1] ? "Door delivery" : "Self collect"} · {pay === "prepaid" ? "customer pays now" : pay === "topay" ? "receiver pays at delivery" : "customer pays after pickup"}</small>
+            <div className="grow"><b>{chosen.name} · {route}</b><small>{cw} kg · {boxes} {boxes === 1 ? "box" : "boxes"} · {chosen.door[0] ? "Door pickup" : "Self drop"} › {chosen.door[1] ? "Door delivery" : "Self collect"} · {pay === "prepaid" ? "customer pays now" : pay === "topay" ? "receiver pays at delivery" : "customer pays after pickup"}</small>
               {short > 0 && <small className="warn">Wallet short by {money(short)}. <Link href="/passbook">Recharge</Link> before booking (this sample lets you continue).</small>}</div>
             <div className="tot"><b>{money(chosen.total)}</b><small>GST included</small></div>
             <button type="button" className="nb-orange" onClick={confirm}>{pay === "prepaid" ? "Continue to payment" : "Continue to confirm"}</button>
@@ -774,7 +779,7 @@ export default function QuickBook() {
           <ul className="nb-rev">
             <li><small>Customer</small><b>{cust?.name}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Change customer" title="Change"><Pencil size={14} /></button></li>
             <li><small>Transporter</small><b>{fullName(chosen.name)}</b><button type="button" onClick={() => { setPick(""); setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Change transporter" title="Change"><Pencil size={14} /></button></li>
-            <li><small>Shipment</small><b>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Change shipment" title="Change"><Pencil size={14} /></button></li>
+            <li><small>Shipment</small><b>{route} · {cw} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Change shipment" title="Change"><Pencil size={14} /></button></li>
             <li className="adr pk"><small>Pickup</small><b title={[pk.name, pk.address, pk.address2, pk.landmark, `${pk.city} ${pk.pin}`].filter(Boolean).join(", ")}>{pk.name} · {pk.city} {pk.pin}<i>{[pk.address, pk.address2, pk.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("pk")} aria-label="Change pickup" title="Change"><Pencil size={14} /></button></li>
             <li className="adr dl"><small>Delivery</small><b title={[dl.name, dl.address, dl.address2, dl.landmark, `${dl.city} ${dl.pin}`].filter(Boolean).join(", ")}>{dl.name} · {dl.city} {dl.pin}<i>{[dl.address, dl.address2, dl.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("dl")} aria-label="Change delivery" title="Change"><Pencil size={14} /></button></li>
             <li><small>Invoice</small><b>{[f.invNo || "No invoice no.", value ? rupee(value) : "", `${items.filter((q) => q.name.trim()).length} ${items.filter((q) => q.name.trim()).length === 1 ? "product" : "products"}`, f.eway ? "E-way " + f.eway : ""].filter(Boolean).join(" · ")}</b><button type="button" onClick={() => backTo("")} aria-label="Change invoice" title="Change"><Pencil size={14} /></button></li>
@@ -805,7 +810,7 @@ export default function QuickBook() {
         {done && chosen && cur && <div className="nb-done2" role="status" ref={doneRef}>
           <div className="dhero"><span className="tick"><Check size={26} strokeWidth={3} /></span><b>Booking confirmed</b><small>{cust?.name} · {route}</small>
             <button type="button" className="awb" title="Copy AWB" onClick={() => copy("awb", awb)}><i>AWB</i><code>{awb}</code><em>{copied === "awb" ? "Copied" : "Copy"}</em></button></div>
-          <dl className="dfacts"><div><dt>Order no.</dt><dd>{f.ord}</dd></div><div><dt>Transporter</dt><dd>{chosen.name}</dd></div><div><dt>Shipment</dt><dd>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</dd></div><div><dt>Amount</dt><dd>{rupee(chosen.total)}<small>{paid}</small></dd></div></dl>
+          <dl className="dfacts"><div><dt>Order no.</dt><dd>{f.ord}</dd></div><div><dt>Transporter</dt><dd>{chosen.name}</dd></div><div><dt>Shipment</dt><dd>{cw} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</dd></div><div><dt>Amount</dt><dd>{rupee(chosen.total)}<small>{paid}</small></dd></div></dl>
           {docsKept && docsKept.inv.length + docsKept.eway.length + docsKept.photos.length > 0 && <div className="nb-kept"><span><Paperclip size={14} /><b>Attached to this booking</b></span>
             {([["inv", "Invoice"], ["eway", "E-way bill"], ["photos", "Shipment photo"]] as const).flatMap(([k, l]) => docsKept[k].map((x, n) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" title={x.name}>{x.img ? <img src={x.url} alt="" /> : <i>PDF</i>}{l}{docsKept[k].length > 1 ? " " + (n + 1) : ""}</a>))}</div>}
           <div className="nb-send"><span><b>Send to customer</b><small>Booking details, tracking link and document links · no price</small></span>
