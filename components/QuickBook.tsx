@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, useMemo } from "react";
-import { ImageUp, Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X, ClipboardPaste } from "lucide-react";
+import { Pencil, ImageUp, Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X, ClipboardPaste } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
 import { fullName, idLine, transporterId, transporters } from "@/lib/transporters";
@@ -434,7 +434,7 @@ export default function QuickBook() {
           <div className={pend[k] ? "wide nb-formhead inv" : "wide nb-formhead"}><b>{pend[k] ? `New address from invoice · ${invCo[k]}` : "New address"}</b>{pend[k] && <small>Not in saved addresses. Check each field, then verify and save.</small>}<button type="button" onClick={() => { setNew(false); setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>‹ Saved addresses</button></div>
           <div className="nb-quick">
             <div className="qh"><b>Fill it in one tap</b><small>Pick one way. You can edit after.</small><HowTo kind="address" /></div>
-            {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span /><em>Same as customer<small>{cName} · {cPhone}</small></em></label>}
+            {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span /><em>Same as customer<small>{cName} · {cPhone}</small><small className="h">Name and mobile</small></em></label>}
             <div className={(shot?.at === k ? "nb-shot busy" : "nb-shot") + (pbox ? " show" : "")}><input className="paste" value="" readOnly={shot?.at === k} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) fromShot(img); else smart(e.clipboardData.getData("text")); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); fromShot(pastedImage(e.dataTransfer)); }}
               placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste the address here"} aria-label="Paste an address or a screenshot of it to fill the form" />
               <button type="button" className="pb" disabled={!!shot} title="Paste the copied address or screenshot" onClick={async () => {
@@ -443,8 +443,8 @@ export default function QuickBook() {
                   for (const it of items) { const ty = it.types.find((q) => q.startsWith("image/")); if (ty) return fromShot(new File([await it.getType(ty)], "pasted.png", { type: ty })); }
                   const txt = await navigator.clipboard.readText(); if (txt.trim()) smart(txt); else s.say("Nothing is copied yet. Copy the address first, then tap Paste.");
                 } catch { setPbox(true); s.say("Press and hold the dotted box, then tap Paste."); }
-              }}><ClipboardPaste size={15} /><span>Paste<i> address</i></span></button>
-              <label className="up" title="Choose a screenshot or photo of the address"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { fromShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} /><span><i>Upload </i>screenshot<u> from gallery</u></span></label></div>
+              }}><ClipboardPaste size={15} /><span>Paste<i> address</i><small>Copied text</small></span></button>
+              <label className="up" title="Choose a screenshot or photo of the address"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { fromShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} /><span><s className="d">Upload screenshot</s><s className="m">Upload photo</s><small>Screenshot or photo</small></span></label></div>
             <small className="qn">Copy the address in WhatsApp and paste it here. Every box fills by itself.</small>
           </div>
           <label>Full name<input autoFocus value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Contact person" /></label>
@@ -724,7 +724,8 @@ export default function QuickBook() {
                   <i className="lb lbq" aria-hidden="true">Qty</i><i className="lb lbr" aria-hidden="true">Rate ₹ / piece</i><i className="lb lbh" aria-hidden="true">HSN (optional)</i>
                 </div>
                 </Fragment>)}</div>
-                <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "", rate: "" }])}>+ Add product</button>
+                <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "", rate: "" }])}>+ Add another product</button>
+                <button type="button" className="nb-navy wide nb-invsave" onClick={() => { if (!items.some((x) => x.name.trim())) return s.say("Add at least one product, then save."); setGoodsAt(-1); setInvShow("closed"); s.say(`Invoice details saved · ${items.filter((x) => x.name.trim()).length} ${items.filter((x) => x.name.trim()).length === 1 ? "product" : "products"}.`); }}><Check size={16} />Save invoice details</button>
               </div>
             </div>}</div>
           </div>
@@ -763,12 +764,12 @@ export default function QuickBook() {
         {chosen && !done && stage && <div className="nb-paystep" ref={payRef}>
           <div className="nb-bhead bk"><b>Confirm booking</b><small>Check the details, choose how the customer pays, then book.</small><button type="button" className="nb-back" onClick={() => backTo("")}>‹ Edit details</button></div>
           <ul className="nb-rev">
-            <li><small>Customer</small><b>{cust?.name}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Change</button></li>
-            <li><small>Transporter</small><b>{fullName(chosen.name)}</b><button type="button" onClick={() => { setPick(""); setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Change</button></li>
-            <li><small>Shipment</small><b>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Change</button></li>
-            <li className="adr"><small>Pickup</small><b title={[pk.name, pk.address, pk.address2, pk.landmark, `${pk.city} ${pk.pin}`].filter(Boolean).join(", ")}>{pk.name} · {pk.city} {pk.pin}<i>{[pk.address, pk.address2, pk.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("pk")}>Change</button></li>
-            <li className="adr"><small>Delivery</small><b title={[dl.name, dl.address, dl.address2, dl.landmark, `${dl.city} ${dl.pin}`].filter(Boolean).join(", ")}>{dl.name} · {dl.city} {dl.pin}<i>{[dl.address, dl.address2, dl.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("dl")}>Change</button></li>
-            <li><small>Invoice</small><b>{[f.invNo || "No invoice no.", value ? rupee(value) : "", `${items.filter((q) => q.name.trim()).length} ${items.filter((q) => q.name.trim()).length === 1 ? "product" : "products"}`, f.eway ? "E-way " + f.eway : ""].filter(Boolean).join(" · ")}</b><button type="button" onClick={() => backTo("")}>Change</button></li>
+            <li><small>Customer</small><b>{cust?.name}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Change customer" title="Change"><Pencil size={14} /></button></li>
+            <li><small>Transporter</small><b>{fullName(chosen.name)}</b><button type="button" onClick={() => { setPick(""); setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Change transporter" title="Change"><Pencil size={14} /></button></li>
+            <li><small>Shipment</small><b>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Change shipment" title="Change"><Pencil size={14} /></button></li>
+            <li className="adr pk"><small>Pickup</small><b title={[pk.name, pk.address, pk.address2, pk.landmark, `${pk.city} ${pk.pin}`].filter(Boolean).join(", ")}>{pk.name} · {pk.city} {pk.pin}<i>{[pk.address, pk.address2, pk.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("pk")} aria-label="Change pickup" title="Change"><Pencil size={14} /></button></li>
+            <li className="adr dl"><small>Delivery</small><b title={[dl.name, dl.address, dl.address2, dl.landmark, `${dl.city} ${dl.pin}`].filter(Boolean).join(", ")}>{dl.name} · {dl.city} {dl.pin}<i>{[dl.address, dl.address2, dl.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("dl")} aria-label="Change delivery" title="Change"><Pencil size={14} /></button></li>
+            <li><small>Invoice</small><b>{[f.invNo || "No invoice no.", value ? rupee(value) : "", `${items.filter((q) => q.name.trim()).length} ${items.filter((q) => q.name.trim()).length === 1 ? "product" : "products"}`, f.eway ? "E-way " + f.eway : ""].filter(Boolean).join(" · ")}</b><button type="button" onClick={() => backTo("")} aria-label="Change invoice" title="Change"><Pencil size={14} /></button></li>
             <li className="amt"><small>Amount · GST included</small><b>{rupee(chosen.total)}</b></li>
           </ul>
           {/* The payment step follows the freight mode: Pay after pickup, Prepaid or To pay. It can be changed here. */}

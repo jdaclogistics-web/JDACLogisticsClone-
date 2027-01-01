@@ -2,8 +2,8 @@
 // Sample build: kept in this browser. On the live panel the server keeps them per franchise and customer.
 export type Saved = { name: string; hsn: string; rate: string; times: number; last: string };
 export type Shelf = Record<string, Saved[]>;
-// Everyday goods offered when the customer has nothing saved yet. Plain words a counter person would type.
-export const COMMON = ["Garments", "Sarees", "Footwear", "Food items (packed)", "Pickles and spices", "Sweets and namkeen", "Grocery", "Books and stationery", "Documents", "Electronics", "Mobile accessories", "Computer parts", "Auto spare parts", "Machine parts", "Hardware and tools", "Electrical goods", "Medicines", "Medical equipment", "Cosmetics", "Handicrafts", "Home decor", "Utensils", "Furniture", "Toys", "Plastic goods", "Packaging material", "Printed material", "Sports goods", "Agri products", "Household goods"];
+// Standard goods categories offered when the customer has nothing saved yet.
+export const COMMON = ["Electronics", "Household goods", "Garments and textiles", "Machinery and spare parts", "Auto parts", "Food products (packed)", "Medicines and medical supplies", "Furniture", "Hardware and tools", "Books and stationery", "Cosmetics and personal care", "Documents"];
 const seed: Shelf = {
   "Godavari Handlooms Co.": [{ name: "Cotton sarees", hsn: "5208", rate: "850", times: 6, last: "24 Dec 2026" }, { name: "Handloom bedsheets", hsn: "6302", rate: "620", times: 3, last: "18 Dec 2026" }],
   "Peepal Tree Pickles Co.": [{ name: "Mango pickle 500 g", hsn: "2001", rate: "180", times: 9, last: "26 Dec 2026" }, { name: "Mixed pickle 1 kg", hsn: "2001", rate: "320", times: 4, last: "20 Dec 2026" }],

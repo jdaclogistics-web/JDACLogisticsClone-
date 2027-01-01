@@ -1397,3 +1397,31 @@ main { padding-top: 18px; } .bar { height: 60px; }
   /* Dimensions and Services tiles: the arrow keeps its own place */
   .nb-link { gap: 8px !important; } .nb-link > span:nth-child(2) { flex: 1 1 0; min-width: 0; } .nb-link b { font-size: 15px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; } .nb-link > svg:last-child { flex: none; }
 }
+
+/* How it works: a labelled pill and numbered steps */
+.ht > button:has(span) { width: auto; height: 28px; padding: 0 10px 0 8px; border-radius: 14px; display: inline-flex; align-items: center; gap: 5px; font: 700 11.5px var(--head); white-space: nowrap; }
+.ht-pop { width: 264px; } .ht-steps { display: grid; gap: 4px; margin-top: 6px; padding-top: 7px; border-top: 1px solid #ffffff22; } .ht-steps > span { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; align-items: start; font: 600 11.5px/1.35 var(--head); color: #fff; } .ht-steps i { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: #ff7a3d; color: #fff; font: 800 10px var(--head); font-style: normal; }
+@media (max-width: 640px) { .ht-pop { width: min(264px, 76vw); } .nb-quick .qh { padding-right: 112px; } }
+/* Quick-fill tiles: a short line under each name */
+.nb-quick .pb span small, .nb-quick .up span small, .nb-quick .tog em small.h { display: none; }
+@media (max-width: 640px) { .nb-quick .pb span, .nb-quick .up span { display: grid; gap: 2px; } .nb-quick .pb span i, .nb-quick .up span u { display: inline; } .nb-quick .pb span small, .nb-quick .up span small, .nb-quick .tog em small.h { display: block !important; font: 500 10px/1.25 var(--head) !important; color: #6b7794 !important; white-space: normal !important; } .nb-quick .tog, .nb-quick .nb-shot .pb, .nb-quick .nb-shot .up { height: 92px !important; } }
+.nb-invsave { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; height: 44px; }
+/* How it works, second version: a real-looking source and the form's own boxes filling with its values */
+.ht-pop { width: 280px; } .ht-stage { grid-template-columns: minmax(0, .92fr) 14px minmax(0, 1.08fr); align-items: center; }
+.ht-src.pdf { position: relative; background: #fff; border-radius: 4px; padding: 14px 6px 8px; box-shadow: 0 2px 6px #0003; } .ht-src.pdf em { position: absolute; top: 3px; right: 3px; padding: 1px 4px; border-radius: 3px; background: #d93025; color: #fff; font: 800 6.5px var(--head); font-style: normal; letter-spacing: .04em; }
+.ht-src.pdf i { color: #1b2540; font-size: 7.5px; border-bottom: 1px solid #e6eaf3; padding-bottom: 2px; } .ht-src.pdf i.h { font-weight: 800; font-size: 8.5px; border-bottom: 1.5px solid #1b2540; } .ht-src i { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-out { gap: 3px; } .ht-out u { height: 15px; background: #fff; border-radius: 4px; display: flex; align-items: center; padding: 0 5px; overflow: hidden; } .ht-out u::after { display: none; }
+.ht-out u b, .ht-pop .ht-out u b { font: 700 8.5px var(--head) !important; color: #0f1f4d !important; white-space: nowrap !important; margin: 0 !important; display: block !important; opacity: 0; animation: htType 5.6s ease-out infinite; }
+.ht-out u.cells { background: none; padding: 0; gap: 3px; } .ht-out u.cells b { flex: 1 1 0; height: 15px; line-height: 15px; text-align: center; background: #fff; border-radius: 4px; }
+.ht-src { animation-duration: 5.6s; } @keyframes htType { 0% { opacity: 0; transform: translateX(-8px); } 5%, 84% { opacity: 1; transform: none; } 92%, 100% { opacity: 0; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ht-out u b { animation: none; opacity: 1; } }
+@media (max-width: 640px) { .ht-pop { width: min(280px, 80vw); } }
+
+.nb-shot .up span s { text-decoration: none; } .nb-shot .up span s.m { display: none; }
+@media (max-width: 640px) { .nb-quick .nb-shot .up span s.d { display: none; } .nb-quick .nb-shot .up span s.m { display: inline; } .nb-quick .tog, .nb-quick .nb-shot .pb, .nb-quick .nb-shot .up { height: 86px !important; font-size: 12.5px !important; } .nb-quick .tog em { display: grid !important; gap: 2px; justify-items: center; } }
+
+/* Confirm booking: quiet pencil instead of the word Change, pickup and delivery joined as a route */
+.nb-rev button { width: 30px; height: 30px; padding: 0 !important; display: grid; place-items: center; border: 1px solid #e3e8f3 !important; border-radius: 50%; background: #fff !important; color: #8a93ab !important; text-decoration: none !important; align-self: center; } .nb-rev button:hover, .nb-rev button:active { color: var(--jb) !important; border-color: #9fb2e0 !important; background: #f3f6fd !important; }
+.nb-rev li.adr { position: relative; padding-left: 34px; } .nb-rev li.adr::before { content: ""; position: absolute; left: 14px; top: 14px; width: 9px; height: 9px; border-radius: 50%; border: 2.5px solid var(--jb); background: #fff; box-sizing: border-box; } .nb-rev li.adr.dl::before { border-radius: 2px; border-color: var(--orange); background: var(--orange); }
+.nb-rev li.adr.pk::after { content: ""; position: absolute; left: 18px; top: 26px; bottom: -14px; border-left: 2px dotted #b9c6e6; z-index: 1; }
+@media (min-width: 641px) { .nb-rev li.adr.pk::after { display: none; } }
