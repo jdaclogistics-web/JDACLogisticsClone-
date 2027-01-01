@@ -795,7 +795,9 @@ export default function QuickBook() {
         </div>}
 
         {done && chosen && cur && <div className="nb-done2" role="status" ref={doneRef}>
-          <div className="dtop"><span><Check size={20} strokeWidth={3} /></span><div className="grow"><b>Booking confirmed · AWB {awb}</b><small>Order {f.ord} · {chosen.name} · {route} · {rupee(chosen.total)} · {paid}</small></div><button type="button" className="nb-orange" onClick={reset}>New booking</button></div>
+          <div className="dhero"><span className="tick"><Check size={26} strokeWidth={3} /></span><b>Booking confirmed</b><small>{cust?.name} · {route}</small>
+            <button type="button" className="awb" title="Copy AWB" onClick={() => copy("awb", awb)}><i>AWB</i><code>{awb}</code><em>{copied === "awb" ? "Copied" : "Copy"}</em></button></div>
+          <dl className="dfacts"><div><dt>Order no.</dt><dd>{f.ord}</dd></div><div><dt>Transporter</dt><dd>{chosen.name}</dd></div><div><dt>Shipment</dt><dd>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</dd></div><div><dt>Amount</dt><dd>{rupee(chosen.total)}<small>{paid}</small></dd></div></dl>
           {docsKept && docsKept.inv.length + docsKept.eway.length + docsKept.photos.length > 0 && <div className="nb-kept"><span><Paperclip size={14} /><b>Attached to this booking</b></span>
             {([["inv", "Invoice"], ["eway", "E-way bill"], ["photos", "Shipment photo"]] as const).flatMap(([k, l]) => docsKept[k].map((x, n) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" title={x.name}>{x.img ? <img src={x.url} alt="" /> : <i>PDF</i>}{l}{docsKept[k].length > 1 ? " " + (n + 1) : ""}</a>))}</div>}
           <div className="nb-send"><span><b>Send to customer</b><small>Booking details, tracking link and document links · no price</small></span>
@@ -807,6 +809,7 @@ export default function QuickBook() {
             <button type="button" onClick={() => { setMailTo(cust.email ?? ""); setMailBox({ subject: "JDAC Logistics · please complete your KYC", body: plain(msg), src: msg }); }}><Mail size={14} />Email</button>
             <button type="button" onClick={() => copy("kyc", plain(msg))}>{copied === "kyc" ? <Check size={14} /> : <Copy size={14} />}{copied === "kyc" ? "Copied" : "Copy"}</button></div>; })()}
           {docBar(cur, cust?.mobile ?? "")}
+          <div className="dnext"><button type="button" className="nb-orange" onClick={reset}><Plus size={16} />New booking</button><Link href={`/all-orders/?q=${awb}`}>See it in All orders</Link></div>
         </div>}
         </div>
       </div>
