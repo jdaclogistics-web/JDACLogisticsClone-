@@ -9,6 +9,7 @@ import Modal from "./Modal";
 import { lookupPin } from "@/lib/pin";
 import { readCard } from "@/lib/card";
 import { COMMON, remember, shelf } from "@/lib/products";
+import HowTo from "@/components/HowTo";
 import { parseShipment, pastedImage, shotText, type Shipment } from "@/lib/shot";
 import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
 import { DOCS, docPage, type DocBooking, type DocKind } from "@/lib/docs";
@@ -429,7 +430,7 @@ export default function QuickBook() {
         {active && isNew && <div className="nb-grid form">
           <div className={pend[k] ? "wide nb-formhead inv" : "wide nb-formhead"}><b>{pend[k] ? `New address from invoice · ${invCo[k]}` : "New address"}</b>{pend[k] && <small>Not in saved addresses. Check each field, then verify and save.</small>}<button type="button" onClick={() => { setNew(false); setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>‹ Saved addresses</button></div>
           <div className="nb-quick">
-            <div className="qh"><b>Fill it in one tap</b><small>Pick one way. You can edit after.</small></div>
+            <div className="qh"><b>Fill it in one tap</b><small>Pick one way. You can edit after.</small><HowTo kind="address" /></div>
             {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span /><em>Same as customer<small>{cName} · {cPhone}</small></em></label>}
             <div className={(shot?.at === k ? "nb-shot busy" : "nb-shot") + (pbox ? " show" : "")}><input className="paste" value="" readOnly={shot?.at === k} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) fromShot(img); else smart(e.clipboardData.getData("text")); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); fromShot(pastedImage(e.dataTransfer)); }}
               placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste the address or its screenshot here"} aria-label="Paste an address or a screenshot of it to fill the form" />
@@ -490,7 +491,7 @@ export default function QuickBook() {
           <div className="nb-top"><div><b>New booking</b><small>{kept ? "Unfinished booking restored" : "Franchise · GST included"}</small></div>
             {(cust || from || to) && !done && <button type="button" className="nb-clear" title="Clear this booking" onClick={reset}><X size={14} />Clear</button>}
             <input ref={file} type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp" hidden onChange={(e) => { readInvoice(e.target.files?.[0]); e.target.value = ""; }} />
-            <button type="button" className={fromInvoice ? "nb-upload ok" : "nb-upload"} disabled={invScan >= 0} title="PDF, photo or screenshot (a WhatsApp screenshot also works). You can also paste a copied screenshot with Ctrl+V." onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={16} /> : <FileUp size={16} />}{invScan >= 0 ? `Reading… ${invScan}%` : fromInvoice ? "Invoice read" : "Upload invoice"}</button></div>
+            <button type="button" className={fromInvoice ? "nb-upload ok" : "nb-upload"} disabled={invScan >= 0} title="PDF, photo or screenshot (a WhatsApp screenshot also works). You can also paste a copied screenshot with Ctrl+V." onClick={() => file.current?.click()}>{fromInvoice ? <CircleCheck size={16} /> : <FileUp size={16} />}{invScan >= 0 ? `Reading… ${invScan}%` : fromInvoice ? "Invoice read" : "Upload invoice"}</button><HowTo kind="invoice" light /></div>
 
           <div className="nb-body">
             <div className="nb-cust">
@@ -572,7 +573,7 @@ export default function QuickBook() {
             {sheet === "dims" && <>
                 <div className={shot?.at === "dims" ? "nb-shot dm busy" : "nb-shot dm"}><input className="paste" value="" readOnly={shot?.at === "dims"} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) dimShot(img); else dimText(e.clipboardData.getData("text"), "the pasted text"); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dimShot(pastedImage(e.dataTransfer)); }}
                   placeholder={shot?.at === "dims" ? `Reading the screenshot… ${shot.pct}%` : "Paste the sizes or their screenshot here"} aria-label="Paste box sizes or a screenshot of them" />
-                  <label className="up" title="Choose a screenshot or photo of the sizes"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { dimShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} />Upload screenshot</label></div>
+                  <label className="up" title="Choose a screenshot or photo of the sizes"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { dimShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} />Upload screenshot</label><HowTo kind="dims" /></div>
                 <div className="nb-dimhead"><small>Length × Breadth × Height</small><small>Qty</small></div>
                 {rows.map((r, i) => <div key={i} className="nb-dim">
                   <i>{i + 1}</i>

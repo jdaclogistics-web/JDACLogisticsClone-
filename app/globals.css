@@ -1348,3 +1348,26 @@ main { padding-top: 18px; } .bar { height: 60px; }
 /* Customer KYC: individual or company */
 .kf-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .kf-kind button { display: grid; gap: 1px; padding: 10px 12px; text-align: left; border: 1.5px solid #cfd8ee; border-radius: 12px; background: #fff; cursor: pointer; } .kf-kind button b { font: 800 14px var(--head); color: #0f1f4d; } .kf-kind button small { font-size: 11.5px; color: #5b6785; }
 .kf-kind button.on { border-color: #23408e; background: #f0f4fd; box-shadow: 0 0 0 3px #23408e1a; } .kf label .req { font: 700 10.5px var(--head); font-style: normal; color: #c2410c; margin-left: 6px; text-transform: uppercase; letter-spacing: .04em; } .kf .kf-sub { margin: 4px 0 -4px !important; font: 800 12.5px var(--head) !important; color: #0f1f4d !important; }
+
+/* How it works: a small eye that plays a silent loop */
+.ht { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; flex: none; } .ht > button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid #cfd8ee; background: #fff; color: var(--jb); cursor: pointer; padding: 0; transition: transform .15s, box-shadow .15s; }
+.ht.open > button, .ht > button:hover { box-shadow: 0 0 0 4px #23408e1f; transform: scale(1.06); } .ht.light > button { background: #ffffff1f; border-color: #ffffff55; color: #fff; }
+.ht-pop { position: absolute; z-index: 30; top: calc(100% + 8px); right: -6px; width: 248px; display: grid; gap: 4px; padding: 10px; border-radius: 14px; background: #0f1f4d; color: #fff; box-shadow: 0 14px 34px #0c1d4840; text-align: left; white-space: normal; animation: htIn .18s ease-out; cursor: default; }
+.ht-pop b { font: 800 13px/1.3 var(--head); color: #fff; margin-top: 4px; } .ht-pop small { font: 500 11.5px/1.4 var(--body, inherit); color: #c9d5f5; }
+.ht-stage { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); align-items: center; gap: 4px; padding: 8px; border-radius: 10px; background: #172a63; overflow: hidden; }
+.ht-src { display: grid; gap: 3px; padding: 6px 7px; border-radius: 9px 9px 9px 2px; background: #dcf8c6; animation: htSrc 4.2s ease-in-out infinite; } .ht-src i { font: 600 8.5px/1.25 var(--head); font-style: normal; color: #1d3b1f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-beam { height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, #ff7a3d, transparent); background-size: 200% 100%; animation: htBeam 1.05s linear infinite; }
+.ht-out { display: grid; gap: 4px; } .ht-out i { display: grid; gap: 2px; font-style: normal; } .ht-out em { font: 700 7px var(--head); font-style: normal; letter-spacing: .05em; text-transform: uppercase; color: #9fb2e0; } .ht-out u { display: block; height: 9px; border-radius: 3px; background: #ffffff1a; position: relative; overflow: hidden; text-decoration: none; }
+.ht-out u::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(90deg, #ff7a3d, #ffb38f); transform: scaleX(0); transform-origin: left; animation: htFill 4.2s ease-out infinite; animation-delay: inherit; }
+@keyframes htIn { from { opacity: 0; transform: translateY(-4px); } } @keyframes htBeam { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes htSrc { 0%, 12% { transform: translateX(-6px) scale(.96); opacity: .4; } 22%, 86% { transform: none; opacity: 1; } 100% { transform: translateX(-6px) scale(.96); opacity: .4; } }
+@keyframes htFill { 0% { transform: scaleX(0); } 14%, 80% { transform: scaleX(.86); } 92%, 100% { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ht-src, .ht-beam, .ht-out u::after { animation: none; } .ht-out u::after { transform: scaleX(.86); } }
+.nb-quick .qh b { display: inline-flex; align-items: center; } .nb-shot.dm .ht { align-self: center; }
+@media (max-width: 640px) { .ht-pop { width: min(248px, 72vw); }  }
+
+.ht .ht-pop b { font: 800 13px/1.3 var(--head) !important; color: #fff !important; display: block !important; } .ht .ht-pop small { font: 500 11.5px/1.4 var(--body, inherit) !important; color: #c9d5f5 !important; white-space: normal !important; overflow: visible !important; }
+.nb-quick .qh { position: relative; } .nb-quick .qh .ht { margin-left: auto; }
+@media (max-width: 640px) { .nb-quick .qh .ht { position: absolute; right: 0; top: 0; } .nb-quick .qh { padding-right: 34px; } }
+@media (max-width: 560px) { .nb-shot.dm .up { flex: 1 1 0 !important; } }
+.ht .ht-pop b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
