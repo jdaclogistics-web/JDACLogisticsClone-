@@ -123,7 +123,7 @@ export default function QuickBook() {
       if (d) {
         if (d.sess) setSess(d.sess); if (d.morePk) setMorePk(d.morePk); if (d.moreDl) setMoreDl(d.moreDl); if (d.seq) setSeq(d.seq); if (d.stars) setStars(d.stars); if (d.added) setAdded(d.added);
         if (d.form && !fresh) { const x = d.form;
-          setCust(x.cust); setFrom(x.from); setTo(x.to); setKg(x.kg); setUnit(x.unit); setRows(x.rows); setSvc(x.svc); setPay(x.pay); setFloors(x.floors); setIns(x.ins); setMarkup(x.markup); setQSent(x.qSent ?? null); setPick(x.pick); setF(x.f); setItems(x.items); setPk(x.pk); setDl(x.dl);
+          setCust(x.cust); setFrom(x.from); setTo(x.to); setKg(x.kg); setUnit(d.dv === 2 ? x.unit : "CM"); setRows(d.dv === 2 ? x.rows : [{ l: "", b: "", h: "", q: Math.max(1, (x.rows as { q: number }[]).reduce((n, r) => n + (r.q || 0), 0)) }]); setSvc(x.svc); setPay(x.pay); setFloors(x.floors); setIns(x.ins); setMarkup(x.markup); setQSent(x.qSent ?? null); setPick(x.pick); setF(x.f); setItems(x.items); setPk(x.pk); setDl(x.dl);
           setFromInvoice(x.fromInvoice); setMiss(x.miss); setPend(x.pend); setInvCo(x.invCo); setInv(x.inv); setEwayLater(x.ewayLater); setStage(x.stage === "pay" ? "pay" : ""); setQsel(x.qsel ?? null); setShipper(x.shipper ?? null); setInvOpen(!!x.fromInvoice);
           setKept(!!(x.cust || x.from || x.to || x.pick)); }
       }
@@ -138,7 +138,7 @@ export default function QuickBook() {
   useEffect(() => {
     if (!loaded) return;
     const form = done ? null : { cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, qSent, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv: inv ? { ...inv, raw: "" } : null, ewayLater, stage, qsel, shipper };
-    try { localStorage.setItem(DRAFT, JSON.stringify({ form, sess, morePk, moreDl, seq, stars, added })); } catch {}
+    try { localStorage.setItem(DRAFT, JSON.stringify({ dv: 2, form, sess, morePk, moreDl, seq, stars, added })); } catch {}
   }, [loaded, done, cust, from, to, kg, unit, rows, svc, pay, floors, ins, markup, qSent, pick, f, items, pk, dl, fromInvoice, miss, pend, invCo, inv, ewayLater, stage, qsel, shipper, sess, morePk, moreDl, seq, stars, added]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const boxes = rows.reduce((t, r) => t + r.q, 0);
