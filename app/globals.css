@@ -1378,3 +1378,12 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-src .box > b { font: 800 16px var(--head); color: var(--ink); } .nb-src .box > small { font-size: 12.5px; color: #6b7794; } .nb-src .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .nb-src label { display: grid; justify-items: center; gap: 3px; padding: 14px 6px; border: 1.5px solid #cfd8ee; border-radius: 14px; background: #f8faff; color: var(--jb); cursor: pointer; text-align: center; } .nb-src label b { font: 800 14px var(--head); color: var(--ink); } .nb-src label small { font-size: 11px; color: #6b7794; } .nb-src label:active { background: #eef3fd; border-color: var(--jb); }
 .nb-src .x { margin-top: 8px; height: 42px; border: 0; background: none; color: #6b7794; font: 700 13.5px var(--head); cursor: pointer; } @keyframes srcUp { from { transform: translateY(30px); opacity: 0; } }
+
+/* Product suggestions: a small drop-down under the name box that takes no room in the form */
+.nb-items .item { position: relative; } .nb-items .item .nb-goods { position: absolute; z-index: 25; left: 0; top: calc(100% + 2px); width: min(100%, 300px); margin: 0; display: grid; gap: 0; max-height: 172px; overflow-y: auto; padding: 4px; border: 1px solid #cfd8ee; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0c1d4826; }
+.nb-items .item .nb-goods button { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 30px !important; height: 30px; padding: 0 9px !important; border: 0 !important; border-radius: 7px !important; background: none !important; font: 600 13px var(--head) !important; color: var(--ink); text-align: left; width: 100%; position: static !important; }
+.nb-items .item .nb-goods button:hover, .nb-items .item .nb-goods button:active { background: #f0f4fd !important; } .nb-items .item .nb-goods button.mine { color: var(--jb); } .nb-items .item .nb-goods button small { font: 600 10.5px var(--head); color: #8a93ab; }
+@media (max-width: 640px) { .nb-adr.inv .nb-items .item .nb-goods { left: 9px; right: 9px; width: auto; top: 56px; } }
+.nb-items .list, .nb-items .item, .nb-adr.inv .nb-items .item { overflow: visible !important; }
+.nb-items .item .nb-goods button { width: 100% !important; height: 30px !important; white-space: nowrap; flex: none; inset: auto !important; transform: none !important; display: flex !important; grid-column: auto !important; }
+.nb-items .item .nb-goods button small { white-space: nowrap; }
