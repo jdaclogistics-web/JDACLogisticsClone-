@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { Fragment, useEffect, useRef, useState, useMemo } from "react";
 import { ImageUp, Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X, ClipboardPaste } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
@@ -93,7 +93,7 @@ export default function QuickBook() {
   const [kg, setKg] = useState(100), [unit, setUnit] = useState<Unit>("CM"), [rows, setRows] = useState<Row[]>([{ l: "", b: "", h: "", q: 5 }]), [svc, setSvc] = useState(noSvc), [pay, setPay] = useState<keyof typeof PAY>("later"), [floors, setFloors] = useState(0), [ins, setIns] = useState<keyof typeof INS>("owner"), [markup, setMarkup] = useState(0);
   const [sort, setSort] = useState("cheap"), [filter, setFilter] = useState("all"), [pick, setPick] = useState(""), [open, setOpen] = useState(""), [stage, setStage] = useState<"" | "pay" | "sent">(""), [paid, setPaid] = useState(""), [quote, setQuote] = useState(false), [qsel, setQsel] = useState<string[] | null>(null), [copied, setCopied] = useState("");
   const [f, setF] = useState(blank), [items, setItems] = useState<Item[]>(oneItem), [pk, setPk] = useState(noAddr), [dl, setDl] = useState(noAddr), [fromInvoice, setFromInvoice] = useState(false), [miss, setMiss] = useState({ kg: false, boxes: false }), [invOpen, setInvOpen] = useState(false), [done, setDone] = useState(false), [pkNew, setPkNew] = useState(false), [dlNew, setDlNew] = useState(false), [pend, setPend] = useState({ pk: false, dl: false }), [adrQ, setAdrQ] = useState({ pk: "", dl: "" }), [invCo, setInvCo] = useState({ pk: "", dl: "" }), [morePk, setMorePk] = useState<Saved[]>([]), [moreDl, setMoreDl] = useState<Saved[]>([]);
-  const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101), [shot, setShot] = useState<{ at: string; pct: number } | null>(null), [swap, setSwap] = useState<{ name: string; adr: Addr } | null>(null);
+  const [view, setView] = useState<"prices" | "orders">("prices"), [hq, setHq] = useState(""), [hroute, setHroute] = useState(""), [hshow, setHshow] = useState(8), [stars, setStars] = useState<Record<string, number>>({}), [docs, setDocs] = useState(""), [sess, setSess] = useState<Past[]>([]), [awb, setAwb] = useState(""), [seq, setSeq] = useState(101), [shot, setShot] = useState<{ at: string; pct: number } | null>(null), [goodsAt, setGoodsAt] = useState(-1), [pbox, setPbox] = useState(false), [swap, setSwap] = useState<{ name: string; adr: Addr } | null>(null);
   // Documents attached to the booking: goods invoice, e-way bill and shipment photos. All optional. Kept in the browser here; the server must store them against the AWB.
   type Att = { name: string; url: string; img: boolean };
   const [att, setAtt] = useState<{ inv: Att[]; eway: Att[]; photos: Att[] }>({ inv: [], eway: [], photos: [] }), [docsKept, setDocsKept] = useState<{ inv: Att[]; eway: Att[]; photos: Att[] } | null>(null);
@@ -142,7 +142,7 @@ export default function QuickBook() {
   // Carrier rate APIs accept centimetres only. Whatever unit the agent types in, send THIS list to the rate API: every side converted to cm.
   const cm = (v: string) => Math.round((+v || 0) * TO_CM[unit] * 10) / 10;
   const apiBoxes = rows.map((r) => ({ length_cm: cm(r.l), breadth_cm: cm(r.b), height_cm: cm(r.h), qty: r.q }));
-  const vol = Math.round(rows.reduce((t, r) => t + ((+r.l || 0) * (+r.b || 0) * (+r.h || 0) * TO_CM[unit] ** 3 * r.q) / VOL_DIVISOR, 0) * 100) / 100, bill = Math.max(kg, vol);
+  const vol = Math.round(rows.reduce((t, r) => t + ((+r.l || 0) * (+r.b || 0) * (+r.h || 0) * TO_CM[unit] ** 3 * r.q) / VOL_DIVISOR, 0) * 100) / 100, bill = Math.ceil(Math.max(kg, vol) - 1e-9);
   const zone = from && to ? (from.city === to.city ? 0 : from.state === to.state ? 1 : 2) : 2, value = +f.value || 0;
   const extras: [string, number][] = [];
   if (svc.cod) extras.push(["COD handling", Math.max(40, Math.round(value * 0.02))]);
@@ -387,6 +387,7 @@ export default function QuickBook() {
     // Pasted text, or the text read from a screenshot, split into the boxes: mobile, pincode, city, name, landmark and two address lines.
     const PLACE = /\b(north|south|east|west|central|nagar|road|rd|street|st|lane|marg|chowk|colony|society|sector|phase|block|plot|floor|shop|flat|house|building|bldg|complex|tower|market|bazaar|estate|midc|gidc|industrial|village|taluka|tehsil|district|dist|near|opp|india)\b/i;
     const smart = (raw: string, from = "the pasted text") => {
+      if (/booking confirmed|\bawb\b|track your shipment|shipping quotation/i.test(raw)) { s.say("That is a booking or quotation message, not an address. Copy only the address and paste again."); return false; }
       let t = raw.replace(/\r/g, ""); const phone = t.match(/(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)/), ph = phone ? phone[1].replace(/\D/g, "") : ""; if (phone) t = t.replace(phone[0], " ");
       const pin = t.match(/(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/), pn = pin ? pin[0].replace(/\s/g, "") : ""; if (pin) t = t.replace(pin[0], " ");
       const named = t.match(/(?:^|\n)\s*(?:name|contact person|contact name|receiver|consignee|attn|kind attn)\s*[:=-]\s*([^\n,]{2,40})/i); if (named) t = t.replace(named[0], "\n");
@@ -428,19 +429,19 @@ export default function QuickBook() {
         {active && isNew && <div className="nb-grid form">
           <div className={pend[k] ? "wide nb-formhead inv" : "wide nb-formhead"}><b>{pend[k] ? `New address from invoice · ${invCo[k]}` : "New address"}</b>{pend[k] && <small>Not in saved addresses. Check each field, then verify and save.</small>}<button type="button" onClick={() => { setNew(false); setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>‹ Saved addresses</button></div>
           <div className="nb-quick">
-            <div className="qh"><b>Fill it in one step</b><small>Use any one. Every box stays editable.</small></div>
+            <div className="qh"><b>Fill it in one tap</b><small>Pick one way. You can edit after.</small></div>
             {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span /><em>Same as customer<small>{cName} · {cPhone}</small></em></label>}
-            <div className={shot?.at === k ? "nb-shot busy" : "nb-shot"}><input className="paste" value="" readOnly={shot?.at === k} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) fromShot(img); else smart(e.clipboardData.getData("text")); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); fromShot(pastedImage(e.dataTransfer)); }}
-              placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste address text or a WhatsApp screenshot here (Ctrl+V)"} aria-label="Paste an address or a screenshot of it to fill the form" />
+            <div className={(shot?.at === k ? "nb-shot busy" : "nb-shot") + (pbox ? " show" : "")}><input className="paste" value="" readOnly={shot?.at === k} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) fromShot(img); else smart(e.clipboardData.getData("text")); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); fromShot(pastedImage(e.dataTransfer)); }}
+              placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste the address or its screenshot here"} aria-label="Paste an address or a screenshot of it to fill the form" />
               <button type="button" className="pb" disabled={!!shot} title="Paste the copied address or screenshot" onClick={async () => {
                 try {
                   const items = navigator.clipboard.read ? await navigator.clipboard.read() : [];
                   for (const it of items) { const ty = it.types.find((q) => q.startsWith("image/")); if (ty) return fromShot(new File([await it.getType(ty)], "pasted.png", { type: ty })); }
                   const txt = await navigator.clipboard.readText(); if (txt.trim()) smart(txt); else s.say("Nothing is copied yet. Copy the address first, then tap Paste.");
-                } catch { s.say("Press and hold the box, then tap Paste."); }
-              }}><ClipboardPaste size={15} />Paste</button>
-              <label className="up" title="Choose a screenshot or photo of the address"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { fromShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} />Upload screenshot</label></div>
-            <small className="qn">Copy the address from WhatsApp and paste it, or upload its screenshot. Name, mobile, landmark, pincode and city go into their own boxes, cleaned of extra marks.</small>
+                } catch { setPbox(true); s.say("Press and hold the dotted box, then tap Paste."); }
+              }}><ClipboardPaste size={15} /><span>Paste<i> address</i></span></button>
+              <label className="up" title="Choose a screenshot or photo of the address"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { fromShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} /><span><i>Upload </i>screenshot<u> from gallery</u></span></label></div>
+            <small className="qn">Copy the address in WhatsApp and paste it here. Every box fills by itself.</small>
           </div>
           <label>Full name<input autoFocus value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Contact person" /></label>
           <label>Mobile number<input value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="10-digit mobile" /></label>
@@ -551,15 +552,15 @@ export default function QuickBook() {
             </div>
             {edit === "kg" && <div className="nb-edit">
               <div><button type="button" aria-label="Less weight" onClick={() => setKg(Math.max(1, kg - 5))}><Minus size={16} /></button><label><input value={kg} onChange={(e) => setKg(Math.max(0, Math.min(20000, +e.target.value.replace(/\D/g, "") || 0)))} inputMode="numeric" aria-label="Total weight in kg" /><i>kg</i></label><button type="button" aria-label="More weight" onClick={() => setKg(kg + 5)}><Plus size={16} /></button></div>
-              <input type="range" min={5} max={1000} step={5} value={Math.min(kg, 1000)} onChange={(e) => setKg(+e.target.value)} aria-label="Weight scale" />
+              <input type="range" min={5} max={1000} step={5} value={Math.min(kg, 1000)} style={{ "--p": (Math.min(kg, 1000) / 1000) * 100 + "%" } as React.CSSProperties} onChange={(e) => setKg(+e.target.value)} aria-label="Weight scale" />
               <div className="nb-ticks2" aria-hidden="true"><span>5</span><span>250</span><span>500</span><span>750</span><span>1000</span></div>
-              <p><span>← slide the scale →</span><button type="button" className="nb-navy sm" onClick={() => setEdit("")}>Done <Check size={14} /></button></p>
+              <p className="pick">{[25, 50, 100, 250, 500].map((v) => <button type="button" key={v} className={kg === v ? "on" : ""} onClick={() => setKg(v)}>{v}</button>)}<button type="button" className="nb-navy sm" onClick={() => setEdit("")}>Done <Check size={14} /></button></p>
             </div>}
             {edit === "boxes" && <div className="nb-edit">
               <div><button type="button" aria-label="Fewer boxes" onClick={() => row(0, { q: Math.max(1, rows[0].q - 1) })}><Minus size={16} /></button><label><input value={rows[0].q} onChange={(e) => row(0, { q: Math.max(1, Math.min(999, +e.target.value.replace(/\D/g, "") || 1)) })} inputMode="numeric" aria-label="Number of boxes" /><i>boxes</i></label><button type="button" aria-label="More boxes" onClick={() => row(0, { q: rows[0].q + 1 })}><Plus size={16} /></button></div>
-              <input type="range" min={1} max={100} step={1} value={Math.min(rows[0].q, 100)} onChange={(e) => row(0, { q: +e.target.value })} aria-label="Boxes scale" />
+              <input type="range" min={1} max={100} step={1} value={Math.min(rows[0].q, 100)} style={{ "--p": Math.min(rows[0].q, 100) + "%" } as React.CSSProperties} onChange={(e) => row(0, { q: +e.target.value })} aria-label="Boxes scale" />
               <div className="nb-ticks2" aria-hidden="true"><span>1</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-              <p><span>← slide the scale → · courier needs 1 box</span><button type="button" className="nb-navy sm" onClick={() => setEdit("")}>Done <Check size={14} /></button></p>
+              <p className="pick">{[1, 2, 5, 10, 20].map((v) => <button type="button" key={v} className={rows[0].q === v ? "on" : ""} onClick={() => row(0, { q: v })}>{v}</button>)}<button type="button" className="nb-navy sm" onClick={() => setEdit("")}>Done <Check size={14} /></button></p>
             </div>}
 
             <div className="nb-two">
@@ -570,7 +571,7 @@ export default function QuickBook() {
               <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b>{sheet === "dims" && <div className="nb-seg fill" role="group" aria-label="Measure in">{([["CM", "cm"], ["IN", "inch"], ["FT", "feet"]] as [Unit, string][]).map(([u, l]) => <button type="button" key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => setUnit(u)}>{l}</button>)}</div>}<button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
             {sheet === "dims" && <>
                 <div className={shot?.at === "dims" ? "nb-shot dm busy" : "nb-shot dm"}><input className="paste" value="" readOnly={shot?.at === "dims"} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) dimShot(img); else dimText(e.clipboardData.getData("text"), "the pasted text"); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dimShot(pastedImage(e.dataTransfer)); }}
-                  placeholder={shot?.at === "dims" ? `Reading the screenshot… ${shot.pct}%` : "Paste sizes as text or a WhatsApp screenshot here (Ctrl+V)"} aria-label="Paste box sizes or a screenshot of them" />
+                  placeholder={shot?.at === "dims" ? `Reading the screenshot… ${shot.pct}%` : "Paste the sizes or their screenshot here"} aria-label="Paste box sizes or a screenshot of them" />
                   <label className="up" title="Choose a screenshot or photo of the sizes"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { dimShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} />Upload screenshot</label></div>
                 <div className="nb-dimhead"><small>Length × Breadth × Height</small><small>Qty</small></div>
                 {rows.map((r, i) => <div key={i} className="nb-dim">
@@ -695,7 +696,7 @@ export default function QuickBook() {
               <div className="wide nb-att" role="group" aria-label="Documents attached to this booking">
                 <span className="lead"><Paperclip size={14} /><b>Attach documents</b><small>optional · saved with the booking</small></span>
                 {([["inv", "Invoice", "application/pdf,image/*", false], ["eway", "E-way bill", "application/pdf,image/*", false], ["photos", "Shipment photos", "image/*", true]] as const).map(([k, l, acc, many]) => <div key={k} className={att[k].length ? "slot has" : "slot"}>
-                  <label><input type="file" accept={acc} multiple={many} hidden onChange={(e) => { addAtt(k, e.target.files); e.target.value = ""; }} />{att[k].length ? <CircleCheck size={14} /> : <FileUp size={14} />}<b>{l}</b><small>{att[k].length ? (many ? `${att[k].length} added · add more` : "Attached · replace") : many ? "Add photos" : "Add file"}</small></label>
+                  <label><input type="file" accept={acc} multiple={many} hidden onChange={(e) => { addAtt(k, e.target.files); e.target.value = ""; }} />{att[k].length ? <CircleCheck size={14} /> : <FileUp size={14} />}<b>{l}</b><small>{att[k].length ? (many ? `${att[k].length} added · + more` : "Added · replace") : many ? "Add photos" : "Add file"}</small></label>
                   {att[k].length > 0 && <ul>{att[k].map((x, n) => <li key={x.url}>{x.img ? <a href={x.url} target="_blank" rel="noreferrer" title={"View " + x.name}><img src={x.url} alt={x.name} /></a> : <a href={x.url} target="_blank" rel="noreferrer" className="pdf" title={"View " + x.name}>PDF</a>}<button type="button" aria-label={"Remove " + x.name} onClick={() => dropAtt(k, n)}><X size={11} /></button></li>)}</ul>}
                 </div>)}
               </div>
@@ -703,16 +704,18 @@ export default function QuickBook() {
               <div className="wide nb-items">
                 <div className="head"><b>Products <i>{items.filter((x) => x.name.trim()).length}</i></b><small>{items.reduce((n, x) => n + (+x.qty || 0), 0)} pcs{priced ? ` · ${rupee(sumItems(items))}` : ""}</small></div>
                 <div className="cols" aria-hidden="true"><span>Product name</span><span>Qty</span><span>Rate ₹</span><span>HSN</span><span>Amount</span><span /></div>
-                <datalist id="nb-goods">{goods.map((q) => <option key={"m" + q.name} value={q.name} label={`Shipped ${q.times} ${q.times === 1 ? "time" : "times"} for ${cust?.name ?? ""}`} />)}{COMMON.filter((q) => !goods.some((m) => m.name.toLowerCase() === q.toLowerCase())).map((q) => <option key={q} value={q} />)}</datalist>
-                <div className="list">{items.map((x, i) => <div key={i} className="item">
-                  <input value={x.name} onChange={(e) => { const v = e.target.value, hit = goods.find((q) => q.name === v); item(i, hit ? { name: v, rate: x.rate || hit.rate, hsn: x.hsn || hit.hsn } : { name: v }); }} placeholder="What is being shipped?" list="nb-goods" autoComplete="off" aria-label={`Product ${i + 1} name`} />
+                <div className="list">{items.map((x, i) => <Fragment key={i}><div className="item">
+                  <input value={x.name} onChange={(e) => { const v = e.target.value, hit = goods.find((q) => q.name === v); item(i, hit ? { name: v, rate: x.rate || hit.rate, hsn: x.hsn || hit.hsn } : { name: v }); }} placeholder="What is being shipped?" autoComplete="off" onFocus={() => setGoodsAt(i)} aria-label={`Product ${i + 1} name`} />
                   <input value={x.qty} onChange={(e) => item(i, { qty: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="1" aria-label={`Product ${i + 1} quantity`} />
                   <input value={x.rate} onChange={(e) => item(i, { rate: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" placeholder="0" aria-label={`Product ${i + 1} rate per piece`} />
                   <input value={x.hsn} onChange={(e) => item(i, { hsn: e.target.value })} inputMode="numeric" placeholder="—" aria-label={`Product ${i + 1} HSN`} />
                   <b>{(+x.qty || 0) * (+x.rate || 0) > 0 ? rupee((+x.qty || 0) * (+x.rate || 0)) : "—"}</b>
                   <button type="button" aria-label={`Remove product ${i + 1}`} disabled={items.length === 1} onClick={() => putItems(items.filter((_, j) => j !== i))}><X size={14} /></button>
                   <i className="lb lbq" aria-hidden="true">Qty</i><i className="lb lbr" aria-hidden="true">Rate ₹ / piece</i><i className="lb lbh" aria-hidden="true">HSN (optional)</i>
-                </div>)}</div>
+                </div>
+                  {goodsAt === i && (() => { const t = x.name.trim().toLowerCase(), all = [...goods.map((q) => ({ name: q.name, mine: true, rate: q.rate, hsn: q.hsn })), ...COMMON.filter((q) => !goods.some((m) => m.name.toLowerCase() === q.toLowerCase())).map((q) => ({ name: q, mine: false, rate: "", hsn: "" }))].filter((q) => q.name.toLowerCase() !== t && (!t || q.name.toLowerCase().includes(t))).slice(0, 6);
+                    return all.length ? <div className="nb-goods" role="listbox" aria-label="Product suggestions">{all.map((q) => <button type="button" role="option" aria-selected="false" key={q.name} className={q.mine ? "mine" : ""} onPointerDown={(e) => e.preventDefault()} onClick={() => { item(i, { name: q.name, rate: x.rate || q.rate, hsn: x.hsn || q.hsn }); setGoodsAt(-1); }}>{q.name}{q.mine && <small>shipped before</small>}</button>)}</div> : null; })()}
+                </Fragment>)}</div>
                 <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "", rate: "" }])}>+ Add product</button>
               </div>
             </div>}</div>
@@ -751,17 +754,15 @@ export default function QuickBook() {
         </Modal>}
         {chosen && !done && stage && <div className="nb-paystep" ref={payRef}>
           <div className="nb-bhead bk"><b>Confirm booking</b><small>Check the details, choose how the customer pays, then book.</small><button type="button" className="nb-back" onClick={() => backTo("")}>‹ Edit details</button></div>
-          <dl className="nb-sum">
-            <div><dt>Customer</dt><dd>{cust?.name}</dd></div>
-            <div><dt>Transporter</dt><dd>{fullName(chosen.name)}</dd></div>
-            <div><dt>Route</dt><dd>{route}</dd></div>
-            <div><dt>Shipment</dt><dd>{bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</dd></div>
-            <div className="amt"><dt>Amount · GST included</dt><dd>{rupee(chosen.total)}</dd></div>
-          </dl>
-          <div className="nb-sumadr">
-            <p><b>Pickup</b><span>{[pk.name, pk.address, pk.address2, pk.landmark, `${pk.city} ${pk.pin}`].filter(Boolean).join(", ")}</span><button type="button" onClick={() => backTo("pk")}>Change</button></p>
-            <p><b>Delivery</b><span>{[dl.name, dl.address, dl.address2, dl.landmark, `${dl.city} ${dl.pin}`].filter(Boolean).join(", ")}</span><button type="button" onClick={() => backTo("dl")}>Change</button></p>
-          </div>
+          <ul className="nb-rev">
+            <li><small>Customer</small><b>{cust?.name}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Change</button></li>
+            <li><small>Transporter</small><b>{fullName(chosen.name)}</b><button type="button" onClick={() => { setPick(""); setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Change</button></li>
+            <li><small>Shipment</small><b>{route} · {bill} kg · {boxes} {boxes === 1 ? "box" : "boxes"}</b><button type="button" onClick={() => { setStage(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Change</button></li>
+            <li className="adr"><small>Pickup</small><b title={[pk.name, pk.address, pk.address2, pk.landmark, `${pk.city} ${pk.pin}`].filter(Boolean).join(", ")}>{pk.name} · {pk.city} {pk.pin}<i>{[pk.address, pk.address2, pk.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("pk")}>Change</button></li>
+            <li className="adr"><small>Delivery</small><b title={[dl.name, dl.address, dl.address2, dl.landmark, `${dl.city} ${dl.pin}`].filter(Boolean).join(", ")}>{dl.name} · {dl.city} {dl.pin}<i>{[dl.address, dl.address2, dl.landmark].filter(Boolean).join(", ")}</i></b><button type="button" onClick={() => backTo("dl")}>Change</button></li>
+            <li><small>Invoice</small><b>{[f.invNo || "No invoice no.", value ? rupee(value) : "", `${items.filter((q) => q.name.trim()).length} ${items.filter((q) => q.name.trim()).length === 1 ? "product" : "products"}`, f.eway ? "E-way " + f.eway : ""].filter(Boolean).join(" · ")}</b><button type="button" onClick={() => backTo("")}>Change</button></li>
+            <li className="amt"><small>Amount · GST included</small><b>{rupee(chosen.total)}</b></li>
+          </ul>
           {/* The payment step follows the freight mode: Pay after pickup, Prepaid or To pay. It can be changed here. */}
           <div className="nb-paymode" role="group" aria-label="How the customer pays">
             {(() => { const L = chosen.total + (pay === "prepaid" ? chosen.off0 : 0) - (pay === "topay" ? TO_PAY_CHARGE : 0), P = L - chosen.off0, T = L + TO_PAY_CHARGE, tp = canToPay(chosen), w = sellers.find((x) => x.mobile === cust?.mobile)?.wallet ?? 0;
