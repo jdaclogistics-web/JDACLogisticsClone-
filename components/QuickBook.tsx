@@ -388,7 +388,10 @@ export default function QuickBook() {
     // Pasted text, or the text read from a screenshot, split into the boxes: mobile, pincode, city, name, landmark and two address lines.
     const PLACE = /\b(north|south|east|west|central|nagar|road|rd|street|st|lane|marg|chowk|colony|society|sector|phase|block|plot|floor|shop|flat|house|building|bldg|complex|tower|market|bazaar|estate|midc|gidc|industrial|village|taluka|tehsil|district|dist|near|opp|india)\b/i;
     const smart = (raw: string, from = "the pasted text") => {
-      if (/booking confirmed|\bawb\b|track your shipment|shipping quotation/i.test(raw)) { s.say("That is a booking or quotation message, not an address. Copy only the address and paste again."); return false; }
+      if (/booking confirmed|\bawb\b|track your shipment/i.test(raw)) { s.say("That is a booking message, not an address. Copy only the address and paste again."); return false; }
+      // a whole quotation pasted into one address: keep only this side's line ("Pickup: 110016 - South West Delhi, Delhi")
+      const side = raw.match(k === "pk" ? /(?:^|\n)\s*pick\s*-?\s*up\s*[:=-][^\n]*(?:\n(?!\s*(?:delivery|boxes|weight|invoice|payment|dimensions|seller)\b)[^\n:]*)?/i : /(?:^|\n)\s*delivery\s*[:=-][^\n]*(?:\n(?!\s*(?:pick\s*-?\s*up|boxes|weight|invoice|payment|dimensions|seller)\b)[^\n:]*)?/i);
+      if (side && /(?:^|\n)\s*(?:boxes|weight|dimensions|invoice value)\s*[:=-]/i.test(raw)) raw = side[0].replace(/\n/g, " ");
       let t = raw.replace(/\r/g, ""); const phone = t.match(/(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)/), ph = phone ? phone[1].replace(/\D/g, "") : ""; if (phone) t = t.replace(phone[0], " ");
       const pin = t.match(/(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/), pn = pin ? pin[0].replace(/\s/g, "") : ""; if (pin) t = t.replace(pin[0], " ");
       const named = t.match(/(?:^|\n)\s*(?:name|contact person|contact name|receiver|consignee|attn|kind attn)\s*[:=-]\s*([^\n,]{2,40})/i); if (named) t = t.replace(named[0], "\n");
@@ -433,7 +436,7 @@ export default function QuickBook() {
             <div className="qh"><b>Fill it in one tap</b><small>Pick one way. You can edit after.</small><HowTo kind="address" /></div>
             {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span /><em>Same as customer<small>{cName} · {cPhone}</small></em></label>}
             <div className={(shot?.at === k ? "nb-shot busy" : "nb-shot") + (pbox ? " show" : "")}><input className="paste" value="" readOnly={shot?.at === k} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) fromShot(img); else smart(e.clipboardData.getData("text")); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); fromShot(pastedImage(e.dataTransfer)); }}
-              placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste the address or its screenshot here"} aria-label="Paste an address or a screenshot of it to fill the form" />
+              placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste the address here"} aria-label="Paste an address or a screenshot of it to fill the form" />
               <button type="button" className="pb" disabled={!!shot} title="Paste the copied address or screenshot" onClick={async () => {
                 try {
                   const items = navigator.clipboard.read ? await navigator.clipboard.read() : [];

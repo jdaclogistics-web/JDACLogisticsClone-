@@ -1388,3 +1388,12 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-items .item .nb-goods button { width: 100% !important; height: 30px !important; white-space: nowrap; flex: none; inset: auto !important; transform: none !important; display: flex !important; grid-column: auto !important; }
 .nb-items .item .nb-goods button small { white-space: nowrap; }
 .nb-src .shade { z-index: 0; border-radius: 0; width: 100%; height: 100%; } .nb-src .box { z-index: 1; } .nb-src label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+@media (max-width: 640px) {
+  /* quick fill: tiles always share the full width; the paste box stays visible for long-press paste */
+  .nb-adr .nb-grid.form .nb-quick { display: flex !important; flex-wrap: wrap; } .nb-quick .qh, .nb-quick .qn { flex: 1 1 100%; } .nb-quick .nb-shot { display: contents; }
+  .nb-quick .tog, .nb-quick .nb-shot .pb, .nb-quick .nb-shot .up { flex: 1 1 0 !important; } .nb-quick .nb-shot .up svg, .nb-quick .nb-shot .pb svg { width: 20px !important; height: 20px !important; flex: none; }
+  .nb .nb-quick .nb-shot .paste { display: block !important; order: 9; flex: 1 1 100% !important; height: 40px !important; text-align: center; font-size: 12.5px !important; }
+  /* Dimensions and Services tiles: the arrow keeps its own place */
+  .nb-link { gap: 8px !important; } .nb-link > span:nth-child(2) { flex: 1 1 0; min-width: 0; } .nb-link b { font-size: 15px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; } .nb-link > svg:last-child { flex: none; }
+}
