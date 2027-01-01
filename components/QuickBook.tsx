@@ -56,8 +56,8 @@ export const FRANCHISE_MARGIN = 0.01;
 const PACK_PER_KG = 10, FLOOR_PER_KG = 1, VOL_DIVISOR = 4500;
 // Volumetric weight = L × B × H (cm) ÷ divisor. JDAC's rule: courier ÷5000 (CFT 5), cargo ÷4500 (CFT 6), dense ÷2700 (CFT 10). Prices in this sample use the cargo figure.
 // This is the ONLY place the rule lives: every price, tile and summary reads the charged weight from divisorOf().
-const VOL_MODES: [string, number, string][] = [["Courier · Air", 5000, "÷ 5000"], ["Cargo", 4500, "÷ 4500"], ["Dense · 10 CFT", 2700, "÷ 2700"]];
-const DENSE_IDS = ["delhivery"]; // sample mapping: the Delhivery 10 CFT service. The live list comes from the rate card.
+const VOL_MODES: [string, number][] = [["Cargo", 4500], ["Courier · Air", 5000]];
+const DENSE_IDS: string[] = []; // no dense carrier in this sample. On the live panel each carrier's divisor comes from the vendor workspace.
 const divisorOf = (c: { id: string; mode: string }) => (c.mode === "courier" || c.mode === "air" ? 5000 : DENSE_IDS.includes(c.id) ? 2700 : VOL_DIVISOR);
 
 // Sample per-kg rates by mode. Icons and order follow the JDAC brand guide.
@@ -523,7 +523,7 @@ export default function QuickBook() {
                 </ul>}
               </div>
               <button type="button" className="nb-plus" aria-label="New walk-in customer" title="New walk-in customer" aria-expanded={adding} onClick={() => { setAdding(!adding); setListOpen(false); }}><Plus size={19} /></button>
-              {cust && !adding && <button type="button" className="nb-histbtn" disabled={!past.length} onClick={() => { setView("orders"); setHq(""); setHroute(""); }}><Clock size={14} />{past.length ? `${past.length} past booking${past.length > 1 ? "s" : ""} with you · last ${past[0].date}` : "No bookings with you yet"}{past.length > 0 && <ChevronRight size={14} />}</button>}
+              {cust && !adding && <button type="button" className="nb-histbtn" disabled={!past.length} onClick={() => { setView("orders"); setHq(""); setHroute(""); }}><Clock size={14} />{past.length ? `${past.length} past booking${past.length > 1 ? "s" : ""} · last ${past[0].date}` : "No bookings with you yet"}{past.length > 0 && <ChevronRight size={14} />}</button>}
               {invMatch && cust?.name === invMatch && !adding && <p className="nb-match"><CircleCheck size={14} />Shipper on the invoice is your customer <b>{invMatch}</b>. Their saved pickup address is selected.</p>}
               {shipper && !cust && !adding && <div className="nb-ship">
                 <small>Two parties on this invoice · who is your customer?</small>
@@ -562,8 +562,8 @@ export default function QuickBook() {
             </div>
 
             <div className="nb-two">
-              <button type="button" className={"nb-tile" + (edit === "kg" ? " on" : "") + (miss.kg ? " need" : "")} onClick={() => { setEdit(edit === "kg" ? "" : "kg"); setMiss({ ...miss, kg: false }); }}><small>Total weight</small><b>{kg} <i>kg</i></b><span>{miss.kg ? "Not on invoice · check" : cw > kg ? `Charged ${cw} kg by size${chosen ? "" : " · cargo"}` : "tap to change"}</span></button>
-              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => { setEdit(edit === "boxes" ? "" : "boxes"); setMiss({ ...miss, boxes: false }); }}><small>Total boxes</small><b>{boxes} <i>{boxes === 1 ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · check" : `≈ ${Math.round((cw / Math.max(boxes, 1)) * 10) / 10} kg each${cw > kg ? " · charged" : ""}`}</span></button>
+              <button type="button" className={"nb-tile" + (edit === "kg" ? " on" : "") + (miss.kg ? " need" : "")} onClick={() => { setEdit(edit === "kg" ? "" : "kg"); setMiss({ ...miss, kg: false }); }}><small>Total weight</small><b>{kg} <i>kg</i></b><span>{miss.kg ? "Not on invoice · check" : cw > kg ? `Charged ${cw.toLocaleString("en-IN")} kg by size` : "tap to change"}</span></button>
+              <button type="button" className={"nb-tile" + (edit === "boxes" ? " on" : "") + (miss.boxes ? " need" : "")} onClick={() => { setEdit(edit === "boxes" ? "" : "boxes"); setMiss({ ...miss, boxes: false }); }}><small>Total boxes</small><b>{boxes} <i>{boxes === 1 ? "box" : "boxes"}</i></b><span>{miss.boxes ? "Not on invoice · check" : `≈ ${Math.round((cw / Math.max(boxes, 1)) * 10) / 10} kg each${cw > kg ? " charged" : ""}`}</span></button>
             </div>
             {edit === "kg" && <div className="nb-edit">
               <div><button type="button" aria-label="Less weight" onClick={() => setKg(Math.max(1, kg - 5))}><Minus size={16} /></button><label><input value={kg} onChange={(e) => setKg(Math.max(0, Math.min(20000, +e.target.value.replace(/\D/g, "") || 0)))} inputMode="numeric" aria-label="Total weight in kg" /><i>kg</i></label><button type="button" aria-label="More weight" onClick={() => setKg(kg + 5)}><Plus size={16} /></button></div>
@@ -585,9 +585,9 @@ export default function QuickBook() {
             {(sheet === "dims" || sheet === "svc") && <div className="nb-inline">
               <div className="nb-sheethead"><b>{sheet === "dims" ? "Dimensions" : "Services"}</b>{sheet === "dims" && <div className="nb-seg fill" role="group" aria-label="Measure in">{([["CM", "cm"], ["IN", "inch"], ["FT", "feet"]] as [Unit, string][]).map(([u, l]) => <button type="button" key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => setUnit(u)}>{l}</button>)}</div>}<button type="button" aria-label="Close" onClick={() => setSheet("")}><X size={17} /></button></div>
             {sheet === "dims" && <>
-                <div className="nb-quick dq"><div className="qh"><b>Fill sizes in one tap</b><small>Or type them below.</small><HowTo kind="dims" /></div>
+                <div className="nb-quick dq"><div className="qh"><b>Quick fill</b><small>Or type them below.</small><HowTo kind="dims" /></div>
                 <div className={shot?.at === "dims" ? "nb-shot dm busy" : "nb-shot dm"}><input className="paste" value="" readOnly={shot?.at === "dims"} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) dimShot(img); else dimText(e.clipboardData.getData("text"), "the pasted text"); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dimShot(pastedImage(e.dataTransfer)); }}
-                  placeholder={shot?.at === "dims" ? `Reading the screenshot… ${shot.pct}%` : "Paste the sizes or their screenshot here"} aria-label="Paste box sizes or a screenshot of them" />
+                  placeholder={shot?.at === "dims" ? `Reading the screenshot… ${shot.pct}%` : "Paste the sizes here"} aria-label="Paste box sizes or a screenshot of them" />
                   <button type="button" className="pb" disabled={!!shot} title="Paste the copied sizes or their screenshot" onClick={async () => {
                     try { const items = navigator.clipboard.read ? await navigator.clipboard.read() : []; for (const it of items) { const ty = it.types.find((q) => q.startsWith("image/")); if (ty) return dimShot(new File([await it.getType(ty)], "pasted.png", { type: ty })); }
                       const txt = await navigator.clipboard.readText(); if (txt.trim()) dimText(txt, "the pasted text"); else s.say("Nothing is copied yet. Copy the sizes first, then tap Paste."); } catch { s.say("Press and hold the dotted box, then tap Paste."); }
@@ -605,8 +605,8 @@ export default function QuickBook() {
                 </div>)}
                 <button type="button" className="nb-addrow" onClick={() => setRows([...rows, { l: "", b: "", h: "", q: 1 }])}>+ Add another box size</button>
                 <div className="nb-three"><div className="on"><small>Actual</small><b>{kg} kg</b></div><div><small>Volumetric</small><b>{vol > 0 ? `${volOf(cdiv)} kg` : "—"}</b></div><div><small>You pay for{chosen ? ` · ${chosen.name}` : ""}</small><b>{cw} kg</b></div></div>
-                {vol > 0 && <div className="nb-volm" role="group" aria-label="Volumetric weight by mode"><small>Volumetric weight by mode</small>{VOL_MODES.map(([l, d, note]) => <div key={l} className={d === cdiv ? "on" : ""}><b>{l}</b><i>{volOf(d)} kg</i><em>{note} · pay {Math.ceil(Math.max(kg, volOf(d)) - 1e-9)} kg</em></div>)}</div>}
-                <p className="nb-hint center">{unit === "CM" ? "Light but bulky boxes are priced by size. Leave blank if unsure." : `Type in ${unit === "IN" ? "inches" : "feet"}. We convert to cm automatically for every transporter price.`}</p>
+                {vol > 0 && <ul className="nb-volm" aria-label="How the charged weight is worked out">{VOL_MODES.filter(([, d]) => d === VOL_DIVISOR || boxes === 1).map(([l, d]) => { const v = volOf(d), pay = Math.ceil(Math.max(kg, v) - 1e-9); return <li key={l} className={d === cdiv ? "on" : ""}><b>{l}</b><span>size ÷ {d} = {v} kg</span><i>pay {pay.toLocaleString("en-IN")} kg</i></li>; })}</ul>}
+                <p className="nb-hint center">{unit === "CM" ? "You pay the higher of actual and size weight." : `Type in ${unit === "IN" ? "inches" : "feet"}. We convert to cm automatically for every transporter price.`}</p>
               </>}
               {sheet === "svc" && <div className="nb-svcgrid">
                 <div><b>Goods payment</b><Seg v={svc.cod ? "COD" : "Prepaid"} opts={["Prepaid", "COD"]} on={(o) => setSvc({ ...svc, cod: o === "COD" })} /><small>{svc.cod ? "We collect from the buyer" : "Buyer has already paid"}</small></div>

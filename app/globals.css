@@ -1467,3 +1467,9 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-card .amt small u { text-decoration: none; font-weight: 800; color: var(--ink); } .nb-volm em { white-space: normal !important; }
 
 .nb-card .amt small { white-space: nowrap; font-variant-numeric: tabular-nums; } .nb-card .amt { min-width: 0; }
+
+/* Charged weight, one plain line per mode */
+ul.nb-volm { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; } ul.nb-volm li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--ln); border-radius: 9px; background: #fff; font: 600 12px var(--head); color: #55607a; white-space: nowrap; min-width: 0; }
+ul.nb-volm li.on { border-color: var(--jb); background: #f3f6fd; } ul.nb-volm b { font: 800 12px var(--head); color: var(--ink); flex: none; } ul.nb-volm span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; } ul.nb-volm i { flex: none; font: 800 12.5px var(--head); font-style: normal; color: var(--jb); }
+.nb-histbtn { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .nb-tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 100%; } .nb-inline .nb-hint.center { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .nb-histbtn { font-size: 12.5px !important; } .nb-tile span { font-size: 11.5px !important; } .nb-inline .nb-hint.center { font-size: 11.5px; } ul.nb-volm li { font-size: 11.5px; gap: 6px; padding: 6px 8px; } }
