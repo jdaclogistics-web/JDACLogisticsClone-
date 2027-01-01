@@ -726,11 +726,11 @@ export default function QuickBook() {
                   <button type="button" aria-label={`Remove product ${i + 1}`} disabled={items.length === 1} onClick={() => putItems(items.filter((_, j) => j !== i))}><X size={14} /></button>
                   {goodsAt === i && (() => { const t = x.name.trim().toLowerCase(), all = [...goods.map((q) => ({ name: q.name, mine: true, rate: q.rate, hsn: q.hsn })), ...COMMON.filter((q) => !goods.some((m) => m.name.toLowerCase() === q.toLowerCase())).map((q) => ({ name: q, mine: false, rate: "", hsn: "" }))].filter((q) => q.name.toLowerCase() !== t && (!t || q.name.toLowerCase().includes(t))).slice(0, 8);
                     return all.length ? <div className="nb-goods" role="listbox" aria-label="Product suggestions">{all.map((q) => <button type="button" role="option" aria-selected="false" key={q.name} className={q.mine ? "mine" : ""} onPointerDown={(e) => e.preventDefault()} onClick={() => { item(i, { name: q.name, rate: x.rate || q.rate, hsn: x.hsn || q.hsn }); setGoodsAt(-1); }}>{q.name}{q.mine && <small>used before</small>}</button>)}</div> : null; })()}
-                  <i className="lb lbq" aria-hidden="true">Qty</i><i className="lb lbr" aria-hidden="true">Rate ₹ / piece</i><i className="lb lbh" aria-hidden="true">HSN (optional)</i>
+                  <i className="lb lbq" aria-hidden="true">Qty</i><i className="lb lbr" aria-hidden="true">Rate ₹ each</i><i className="lb lbh" aria-hidden="true">HSN</i>
                 </div>
                 </Fragment>)}</div>
                 <button type="button" className="nb-addrow" onClick={() => setItems([...items, { name: "", qty: "1", hsn: "", rate: "" }])}>+ Add another product</button>
-                <button type="button" className="nb-navy wide nb-invsave" onClick={() => { if (!items.some((x) => x.name.trim())) return s.say("Add at least one product, then save."); setGoodsAt(-1); setInvShow("closed"); s.say(`Invoice details saved · ${items.filter((x) => x.name.trim()).length} ${items.filter((x) => x.name.trim()).length === 1 ? "product" : "products"}.`); }}><Check size={16} />Save invoice details</button>
+                <button type="button" className="nb-navy nb-invsave" onClick={() => { if (!items.some((x) => x.name.trim())) return s.say("Add at least one product, then save."); setGoodsAt(-1); setInvShow("closed"); s.say(`Invoice details saved · ${items.filter((x) => x.name.trim()).length} ${items.filter((x) => x.name.trim()).length === 1 ? "product" : "products"}.`); }}><Check size={16} />Save invoice details</button>
               </div>
             </div>}</div>
           </div>

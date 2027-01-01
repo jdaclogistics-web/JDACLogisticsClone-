@@ -1442,3 +1442,14 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-quick.dq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 10px; border-radius: 10px; background: #f4f6fb; margin: 0 0 8px; } .nb-quick.dq .nb-shot.dm { margin: 0; flex: 1 1 100%; }
 @media (max-width: 640px) { .nb-quick.dq { padding: 12px; gap: 8px; } .nb-quick.dq .nb-shot.dm { display: contents; } .nb-quick.dq .nb-shot .pb, .nb-quick.dq .nb-shot .up { flex: 1 1 0 !important; } }
 @media (max-width: 640px) { .nb-quick .pb span, .nb-quick .up span { display: block !important; } .nb-quick .pb span small, .nb-quick .up span small { margin-top: 2px; } }
+.nb-invsave { width: 100%; }
+/* Products on a phone: name on top, then Qty, Rate, HSN and the total in one line */
+@media (max-width: 640px) {
+  .nb-adr.inv .nb-items .item { grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) minmax(58px, auto) !important; grid-template-rows: auto auto auto !important; column-gap: 6px !important; row-gap: 2px !important; padding: 8px !important; }
+  .nb-adr.inv .nb-items .item > input[aria-label$="name"] { grid-column: 1 / -1 !important; grid-row: 1 !important; padding-right: 36px !important; }
+  .nb-adr.inv .nb-items .item > button { grid-row: 1 !important; grid-column: 4 !important; justify-self: end; align-self: center; z-index: 1; margin-right: 2px; position: static !important; }
+  .nb-adr.inv .nb-items .item .lb { grid-row: 2 !important; font-size: 9px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; } .nb-adr.inv .nb-items .item .lbq { grid-column: 1 !important; } .nb-adr.inv .nb-items .item .lbr { grid-column: 2 !important; } .nb-adr.inv .nb-items .item .lbh { grid-column: 3 !important; }
+  .nb-adr.inv .nb-items .item > input[aria-label$="quantity"] { grid-row: 3 !important; grid-column: 1 !important; } .nb-adr.inv .nb-items .item > input[aria-label$="rate per piece"] { grid-row: 3 !important; grid-column: 2 !important; } .nb-adr.inv .nb-items .item > input[aria-label$="HSN"] { grid-row: 3 !important; grid-column: 3 !important; }
+  .nb-adr.inv .nb-items .item > b { grid-row: 2 / span 2 !important; grid-column: 4 !important; align-self: end; justify-self: end; text-align: right; font-size: 14px !important; padding: 0 2px 8px 0; white-space: nowrap; } .nb-adr.inv .nb-items .item > b::before { content: "Total"; font: 700 9px var(--head); color: #8a93ab; text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 9px; }
+  .nb-adr.inv .nb-items .item .nb-goods { top: 48px; } .nb .nb-adr.inv .nb-items .item input { height: 36px !important; width: 100% !important; min-width: 0; }
+}
