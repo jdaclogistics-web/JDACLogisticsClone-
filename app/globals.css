@@ -1274,3 +1274,14 @@ main { padding-top: 18px; } .bar { height: 60px; }
   .nb-adr.inv .nb-items .item input:nth-child(2) { grid-row: 3 !important; grid-column: 1 !important; } .nb-adr.inv .nb-items .item input:nth-child(3) { grid-row: 3 !important; grid-column: 2 !important; } .nb-adr.inv .nb-items .item input:nth-child(4) { grid-row: 3 !important; grid-column: 3 !important; }
   .nb-adr.inv .nb-items .item b { grid-row: 4 !important; margin-top: 3px; }
 }
+
+/* New address: the three quick ways to fill it, explained */
+.nb-quick .qh { flex: 1 1 100%; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; } .nb-quick .qh b { font: 800 13px var(--head); color: var(--ink); } .nb-quick .qh small, .nb-quick .qn { font: 600 11.5px var(--head); color: var(--muted, #6b7794); }
+.nb-quick .qn { flex: 1 1 100%; line-height: 1.45; } .nb-quick .tog { min-width: 0; max-width: 100%; } .nb-quick .tog em { font-style: normal; display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; } .nb-quick .tog em small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.nb-shot .pb { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 11px; border: 1.5px solid var(--jb); border-radius: 9px; background: var(--jb); color: #fff; font: 700 12.5px var(--head); cursor: pointer; white-space: nowrap; } .nb-shot .pb:disabled { opacity: .5; }
+@media (max-width: 640px) {
+  .nb-adr .nb-grid.form .nb-quick { padding: 12px; gap: 10px; min-width: 0; } .nb-quick .qh { flex-direction: column; gap: 2px; } .nb-quick .qh b { font-size: 14.5px; }
+  .nb-quick .tog { flex: 1 1 100%; white-space: normal !important; padding: 9px 10px; border: 1.5px solid #dfe5f3; border-radius: 10px; background: #fff; } .nb-quick .tog span { flex: 0 0 36px; }
+  .nb-quick .tog em { flex-direction: column; gap: 1px; flex: 1 1 0; } .nb-quick .tog em small { max-width: 100%; }
+  .nb-quick .nb-shot { gap: 8px; } .nb .nb-quick .nb-shot .paste { flex: 1 1 100%; height: 44px !important; } .nb-quick .nb-shot .pb, .nb-quick .nb-shot .up { flex: 1 1 0; height: 44px; justify-content: center; font-size: 13.5px !important; }
+}

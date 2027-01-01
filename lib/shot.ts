@@ -44,3 +44,21 @@ export function parseDims(text: string): Dims {
   const w = [...t.matchAll(/(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:kgs?|kilos?|kilograms?)\b/gi)].map((x) => +x[1].replace(",", ".")), tot = t.match(/(?:total|gross)\s*(?:wt|weight)?\s*[:=-]?\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:kgs?|kilos?)/i);
   return { unit: unit ?? unitOf(t), rows: rows.slice(0, 12), kg: tot ? +tot[1].replace(",", ".") : w.length === 1 ? w[0] : 0 };
 }
+
+export type Shipment = { pickupPin: string; deliveryPin: string; boxes: number; kg: number; value: string; pay: "prepaid" | "topay" | "later" | ""; seller: string; dims: Dims; found: number; valueSure: boolean };
+/** A shipment message or quotation ("Pickup: 110016 - Delhi", "Delivery: 795131", "Boxes: 9", "Weight: 417 kg", "Invoice Value", "Payment", "Dimensions: ...") read into booking fields. */
+export function parseShipment(text: string): Shipment {
+  const t = text.replace(/\r/g, ""), g = (re: RegExp) => t.match(re)?.[1] ?? "";
+  const pickupPin = g(/pick\s*-?\s*up[^\n\d]{0,28}(\d{6})(?!\d)/i) || g(/\b(?:from|origin)\s*(?:pin ?code)?\s*[:=-]\s*(\d{6})(?!\d)/i);
+  const deliveryPin = g(/(?:delivery|deliver to|drop|destination)[^\n\d]{0,28}(\d{6})(?!\d)/i) || g(/\bto\s*(?:pin ?code)?\s*[:=-]\s*(\d{6})(?!\d)/i);
+  const boxes = +g(/\b(?:total\s*)?(?:no\.?\s*of\s*)?(?:boxes|box count|cartons|packages|pkgs|parcels)\s*[:=-]\s*(\d{1,4})\b/i) || 0;
+  const kg = +g(/\b(?:total |gross |actual |chargeable )?(?:weight|wt)\.?\s*[:=-]?\s*(\d{1,5}(?:\.\d{1,2})?)\s*(?:kgs?|kilos?)/i) || 0;
+  // the rupee sign is often misread as another mark or letter; take the amount after it, with its commas and decimals
+  const vm = t.match(/invoice\s*(?:value|amount|amt)\.?\s*[:=-]?\s*(rs\.?|inr|[^\d\s]{1,2})?\s*(\d[\d,]*(?:\.\d{1,2})?)/i), value = (vm?.[2] ?? "").replace(/,/g, "").replace(/\.0+$/, ""), valueSure = !!vm?.[1];
+  const p = g(/\bpayment\s*(?:mode|type|terms?)?\s*[:=-]\s*([a-z ]{3,20})/i).toLowerCase(), pay = /pre\s*-?\s*paid/.test(p) ? "prepaid" : /to\s*-?\s*pay/.test(p) ? "topay" : /after|credit|later/.test(p) ? "later" : "";
+  const seller = g(/\b(?:seller|customer|client|party|consignor|shipper)\s*(?:name)?\s*[:=-]\s*([^\n]{2,40})/i).trim(), dims = parseDims(t);
+  // the same size line read twice: drop repeats from the end until the rows match the stated box count
+  if (boxes) { let sum = dims.rows.reduce((n, r) => n + r.q, 0); const same = (x: DimRow, y: DimRow) => x.l === y.l && x.b === y.b && x.h === y.h; for (let i = dims.rows.length - 1; i > 0 && sum > boxes; i--) if (dims.rows.slice(0, i).some((r) => same(r, dims.rows[i]))) { sum -= dims.rows[i].q; dims.rows.splice(i, 1); } }
+  const found = [pickupPin, deliveryPin, boxes, kg, value, pay, dims.rows.length].filter(Boolean).length;
+  return { pickupPin, deliveryPin, boxes, kg: kg || dims.kg, value, pay, seller, dims, found, valueSure };
+}

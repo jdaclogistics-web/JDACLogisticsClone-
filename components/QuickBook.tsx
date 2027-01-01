@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ImageUp, Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X } from "lucide-react";
+import { ImageUp, Mail, Paperclip, Link2, Percent, MessageCircle, Lock, Bus, Camera, Check, ChevronDown, Copy, ChevronRight, CircleCheck, ClipboardList, Clock, FileUp, MapPin, Minus, Package, Plane, Plus, Printer, ScrollText, Search, Send, SlidersHorizontal, Sparkles, Star, Tag, TrainFront, Truck, X, ClipboardPaste } from "lucide-react";
 import { cities, money, sellers } from "@/lib/data";
 import { allBook, allPast, bookOf, dayText, pastOf, stores, type BookAddr, type Past } from "@/lib/samples";
 import { fullName, idLine, transporterId, transporters } from "@/lib/transporters";
 import Modal from "./Modal";
 import { lookupPin } from "@/lib/pin";
 import { readCard } from "@/lib/card";
-import { parseDims, pastedImage, shotText } from "@/lib/shot";
+import { parseShipment, pastedImage, shotText, type Shipment } from "@/lib/shot";
 import { readInvoice as readInvoiceFile, type Invoice, type InvParty } from "@/lib/invoice";
 import { DOCS, docPage, type DocBooking, type DocKind } from "@/lib/docs";
 import { brand, partner } from "@/lib/brand";
@@ -236,7 +236,9 @@ export default function QuickBook() {
     if (!file) return; setInvScan(0); setAtt((a) => ({ ...a, inv: [mkAtt(file)] }));
     try {
       const v = await readInvoiceFile(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", setInvScan), A = v.consignor, B = v.consignee;
-      if (!v.no && !v.value && !A.gstin && !A.pin && !B.pin && !A.company && !B.company) { s.say("Could not read this invoice. Try a sharper, straight photo or the PDF, or fill the details by hand."); }
+      const ship = parseShipment(v.raw), isMsg = ship.found >= 3 && !A.gstin && !B.gstin && (!!(ship.pickupPin && ship.deliveryPin) || /quotation|shipment details/i.test(v.raw));
+      if (isMsg) { setAtt((a) => ({ ...a, inv: [] })); let q = ship; if (file.type.startsWith("image/")) { try { const again = parseShipment(await shotText(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", setInvScan)); if (again.found >= q.found) q = again; } catch { /* keep the first reading */ } } await fillShipment(q, "the screenshot", true); setView("prices"); setSheet(""); }
+      else if (!v.no && !v.value && !A.gstin && !A.pin && !B.pin && !A.company && !B.company) { s.say("Could not read this invoice. Try a sharper, straight photo or the PDF, or fill the details by hand."); }
       else {
         const townOf = async (x: InvParty): Promise<City | null> => { const byPin = x.pin ? await lookupPin(x.pin, x.city, x.state) : null; if (byPin) return byPin; const c = cities.find((q) => new RegExp("\\b" + q.city + "\\b", "i").test(x.raw)); return c ?? null; };
         const [ta, tb] = await Promise.all([townOf(A), townOf(B)]), strip = (x: InvParty, t: City | null) => { const parts = [x.address, x.address2].filter(Boolean).join(", ").split(/\s*,\s*/).filter((q) => !t || ![t.city.toLowerCase(), t.state.toLowerCase()].includes(q.toLowerCase())); let one = "", i = 0; for (; i < parts.length; i++) { const next = one ? one + ", " + parts[i] : parts[i]; if (next.length > ADDR_MAX && one) break; one = next.slice(0, ADDR_MAX); } return [one, parts.slice(i).join(", ").slice(0, ADDR_MAX)]; };
@@ -317,9 +319,22 @@ export default function QuickBook() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
     setCopied(key); setTimeout(() => setCopied(""), 2200);
   };
-  // Box sizes from pasted text or a screenshot: every "L x B x H" line becomes a row, with its quantity, the unit and the total weight when given.
-  const dimText = (text: string, from: string) => { const d = parseDims(text); if (!d.rows.length) return s.say(`No box size like 24 x 18 x 12 was found in ${from}.`); setRows(d.rows); if (d.unit) setUnit(d.unit); if (d.kg > 0) setKg(Math.round(d.kg));
-    s.say(`${d.rows.length} box ${d.rows.length === 1 ? "size" : "sizes"} filled from ${from}${d.unit ? ` in ${d.unit === "CM" ? "cm" : d.unit === "IN" ? "inches" : "feet"}` : ""}${d.kg > 0 ? `, weight ${Math.round(d.kg)} kg` : ""}. Check them.`); };
+  // A shipment message or quotation fills the booking: box sizes (each "L x B x H" line a row), boxes, weight, unit, and when "route" is on also the pickup and delivery pincodes, invoice value and payment.
+  const fillShipment = async (q: Shipment, from: string, route: boolean) => {
+    const d = q.dims, got: string[] = []; let unsure = false;
+    if (d.rows.length) { const sum = d.rows.reduce((n, r) => n + r.q, 0); setRows(d.rows.length === 1 && q.boxes > sum ? [{ ...d.rows[0], q: q.boxes }] : d.rows); if (d.unit) setUnit(d.unit); got.push(`${d.rows.length} box ${d.rows.length === 1 ? "size" : "sizes"}`); }
+    else if (q.boxes) setRows([{ l: "", b: "", h: "", q: q.boxes }]);
+    const nb = d.rows.length ? Math.max(q.boxes, d.rows.reduce((n, r) => n + r.q, 0)) : q.boxes; if (nb) got.push(`${nb} ${nb === 1 ? "box" : "boxes"}`);
+    if (q.kg > 0) { setKg(Math.round(q.kg)); got.push(`${Math.round(q.kg)} kg`); }
+    if (route) {
+      const [a, b] = await Promise.all([q.pickupPin ? lookupPin(q.pickupPin) : null, q.deliveryPin ? lookupPin(q.deliveryPin) : null]);
+      if (a) { setFrom({ ...a, pin: q.pickupPin }); got.unshift(`pickup ${a.city} ${q.pickupPin}`); } if (b) { setTo({ ...b, pin: q.deliveryPin }); got.splice(a ? 1 : 0, 0, `delivery ${b.city} ${q.deliveryPin}`); }
+      // a picture reader can take the rupee sign for a digit (₹1,000 read as 31,000): fill the value only when the sign was read as a sign
+      if (q.value && (q.valueSure || !/screenshot/.test(from))) { setF((x) => ({ ...x, value: q.value })); got.push(`invoice value ₹${q.value}`); } else if (q.value) unsure = true; if (q.pay) { setPay(q.pay); got.push(PAY[q.pay].toLowerCase()); }
+    }
+    s.say(got.length ? `Filled from ${from}: ${got.join(", ")}.${unsure ? " Invoice value was not clear, type it." : " Check them."}` : `Nothing to fill was found in ${from}.`); return got.length > 0;
+  };
+  const dimText = (text: string, from: string) => { const q = parseShipment(text); if (!q.dims.rows.length && !q.boxes && !q.kg) return s.say(`No box size like 24 x 18 x 12 was found in ${from}.`); fillShipment(q, from, !(from && to) && !!(q.pickupPin || q.deliveryPin)); };
   const dimShot = async (file?: File | null) => { if (!file) return; setShot({ at: "dims", pct: 0 }); try { dimText(await shotText(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", (pct) => setShot({ at: "dims", pct })), "the screenshot"); } catch { s.say("That picture could not be read. Try a clearer screenshot."); } setShot(null); };
   const reset = () => { setSwap(null); setAtt({ inv: [], eway: [], photos: [] }); setDocsKept(null); setCust(null); setFind(""); setFrom(null); setTo(null); setKg(100); setRows([{ l: "", b: "", h: "", q: 5 }]); setUnit("CM"); setSvc(noSvc); setPay("later"); setFloors(0); setIns("owner"); setMarkup(0); setQSent(null); setSort("cheap"); setFilter("all"); setPick(""); setOpen(""); setStage(""); setPaid(""); setQuote(false); setQsel(null); setF(blank); setItems(oneItem); setPk(noAddr); setDl(noAddr); setPkNew(false); setDlNew(false); setPend({ pk: false, dl: false }); setFromInvoice(false); setInv(null); setInvShow("auto"); setMiss({ kg: false, boxes: false }); setInvOpen(false); setDone(false); setSheet(""); setEdit(""); setView("prices"); setAdrOpen({ pk: false, dl: false }); setAdrTab({ pk: "", dl: "" }); setAdrQ({ pk: "", dl: "" }); setAwb(""); setDocs(""); setHq(""); setHroute(""); setKept(false); setShipper(null); setAdding(false); setInvMatch(""); };
   // Products carry a rate; once any rate is entered the invoice value is the sum of quantity × rate and is no longer typed by hand.
@@ -351,7 +366,13 @@ export default function QuickBook() {
       setA(o); setAdrQ({ ...adrQ, [k]: "" }); setAdrOpen({ pk: false, dl: false }); setPend({ ...pend, [k]: false }); setNew(false);
       if (!c || o.city !== c.city || o.pin !== c.pin) { const city = cities.find((x) => x.city === o.city); if (city) { (k === "pk" ? setFrom : setTo)({ ...city, pin: o.pin || city.pin }); if (c && o.city !== c.city) s.say(`${title} changed to ${o.city}. Prices updated.`); } }
     };
+    const a0 = a;
+    // Clean text for an address box: labels ("Pickup:", "Address -"), bullets, emoji, pins and stray dashes go; letters, digits, space and / # & ( ) . ' - stay, with no mark left hanging at either end.
+    const LABEL = /^\s*(?:pick\s*-?\s*up|delivery|deliver to|drop|ship to|from|to|seller|buyer|consignor|consignee|shipper|receiver|customer|client|party|name|full name|contact person|contact name|contact no|contact|attn|kind attn|address line ?\d?|address|addr|location|landmark|city|state|district|dist|mobile no|mobile|mob|phone no|phone|ph|whatsapp|pin ?code|pincode|pin)\b\.?(?:\s*(?:address|location|point|details?|name|no|number))?\s*[:=.\-–—>]*\s*/i;
+    const tidy = (x: string) => { let v = x.normalize("NFKC").replace(/[–—−_|•·*~`^<>\[\]{}"“”‘’!?;=+\\]/g, (m) => (/[‘’]/.test(m) ? "'" : /[–—−]/.test(m) ? "-" : " ")).replace(/[^\p{L}\p{M}\p{N}\s\/#&().,'-]/gu, " "); for (let i = 0; i < 3; i++) v = v.replace(LABEL, ""); return v.replace(/\s*-\s*-+/g, " -").replace(/\s+([,.)])/g, "$1").replace(/\(\s*\)/g, " ").replace(/\s+/g, " ").replace(/^[\s,.:\/&'-]+|[\s,:\/&(#'-]+$/g, ""); };
+    const tidyAddr = (x: Addr): Addr => ({ ...x, name: tidy(x.name).replace(/[^\p{L}\p{M}\s.&'-]/gu, " ").replace(/\s+/g, " ").trim(), phone: x.phone.replace(/\D/g, "").slice(-10), address: tidy(x.address).slice(0, ADDR_MAX), address2: tidy(x.address2 ?? "").slice(0, ADDR_MAX), landmark: tidy(x.landmark ?? ""), pin: x.pin.replace(/\D/g, "").slice(0, 6), city: tidy(x.city) });
     const save = () => {
+      const a = tidyAddr(a0); setA(a);
       if (!a.name.trim() || a.phone.replace(/\D/g, "").length !== 10 || !a.address.trim()) { if (!isNew) setNew(true); return s.say("Enter full name, a 10-digit mobile number and address line 1."); }
       setExtra([{ ...a, label: (pend[k] && invCo[k]) || a.name.trim(), owner: cust?.name, kind: k === "pk" ? "pickup" : "delivery" }, ...extra.filter((o) => !sameAddr(o, a))]); setNew(false); setPend({ ...pend, [k]: false }); setAdrOpen({ pk: false, dl: false });
     };
@@ -359,21 +380,23 @@ export default function QuickBook() {
     const acct = cust ? sellers.find((x) => x.company === cust.name) : undefined, cName = acct?.contact ?? cust?.name ?? "", cPhone = (cust?.mobile ?? "").replace(/\D/g, "").slice(-10), same = !!cust && a.name === cName && a.phone === cPhone;
     const cut = (parts: string[]) => { let one = "", i = 0; for (; i < parts.length; i++) { const next = one ? one + ", " + parts[i] : parts[i]; if (next.length > ADDR_MAX && one) break; one = next.slice(0, ADDR_MAX); } return [one, parts.slice(i).join(", ").slice(0, ADDR_MAX)]; };
     // Pasted text, or the text read from a screenshot, split into the boxes: mobile, pincode, city, name, landmark and two address lines.
+    const PLACE = /\b(north|south|east|west|central|nagar|road|rd|street|st|lane|marg|chowk|colony|society|sector|phase|block|plot|floor|shop|flat|house|building|bldg|complex|tower|market|bazaar|estate|midc|gidc|industrial|village|taluka|tehsil|district|dist|near|opp|india)\b/i;
     const smart = (raw: string, from = "the pasted text") => {
       let t = raw.replace(/\r/g, ""); const phone = t.match(/(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)/), ph = phone ? phone[1].replace(/\D/g, "") : ""; if (phone) t = t.replace(phone[0], " ");
       const pin = t.match(/(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)/), pn = pin ? pin[0].replace(/\s/g, "") : ""; if (pin) t = t.replace(pin[0], " ");
       const named = t.match(/(?:^|\n)\s*(?:name|contact person|contact name|receiver|consignee|attn|kind attn)\s*[:=-]\s*([^\n,]{2,40})/i); if (named) t = t.replace(named[0], "\n");
-      let parts = t.split(/[\n,]+/).map((x) => x.replace(/\b(mobile no|mobile|mob|phone no|phone|ph|contact no|contact|whatsapp|pin ?code|pincode|pin|address|addr|delivery address|pickup address|ship to|deliver to)\b\.?\s*[:=.-]*/gi, "").replace(/\s+/g, " ").replace(/^[\s:.-]+|[\s:.-]+$/g, "")).filter((x) => x.length > 1);
+      let parts = t.split(/[\n,]+/).map((x) => x.replace(/\b(mobile no|mobile|mob|phone no|phone|ph|contact no|contact|whatsapp|pin ?code|pincode|pin|address|addr|delivery address|pickup address|ship to|deliver to)\b\.?\s*[:=.-]*/gi, "").replace(/\s+/g, " ").replace(/^[\s:.-]+|[\s:.-]+$/g, "")).map(tidy).filter((x) => x.length > 1);
       const town = cities.find((x) => x.pin === pn) ?? cities.find((x) => parts.some((q) => q.toLowerCase() === x.city.toLowerCase()));
       if (town) parts = parts.filter((q) => q.toLowerCase() !== town.city.toLowerCase() && q.toLowerCase() !== town.state.toLowerCase());
       const lmAt = parts.findIndex((q) => /^(landmark|near|nr\.?|opp\.?|opposite|behind|beside|next to|above|below|in front of|adjacent to)\b/i.test(q)), lm = lmAt >= 0 ? parts.splice(lmAt, 1)[0].replace(/^landmark\s*[:=-]?\s*/i, "") : "";
-      let name = a.name; if (named) name = named[1].trim(); else if (!name.trim() && parts.length > 1 && !/\d/.test(parts[0]) && parts[0].length <= 40) name = parts.shift()!;
+      let name = a.name; if (named) name = named[1].trim(); else if (!name.trim() && parts.length > 1 && !/\d/.test(parts[0]) && parts[0].length <= 40 && (!!ph || parts.length > 2) && !PLACE.test(parts[0]) && !cities.some((x) => [x.city, x.state].some((w) => parts[0].toLowerCase().includes(w.toLowerCase())))) name = parts.shift()!;
+      name = tidy(name);
       const [l1, l2] = cut(parts);
       const next: Addr = { ...a, name, phone: ph || a.phone, address: l1 || a.address, address2: l2 || a.address2, landmark: lm || a.landmark, pin: pn || a.pin, city: town?.city ?? a.city }; setA(next);
       // a pincode outside the built-in list: look the town up, then set the route so prices follow the address
-      if (pn && l1) (town ? Promise.resolve(town) : lookupPin(pn)).then((tw) => { if (!tw) return; if (!town) setA({ ...next, city: tw.city }); if (!c || c.pin !== pn) (k === "pk" ? setFrom : setTo)({ ...tw, pin: pn }); });
-      s.say(l1 ? `Address filled from ${from}${lm ? ", with the landmark" : ""}. Check each box.` : `Could not read an address from ${from}.`);
-      return !!l1;
+      if (pn) (town ? Promise.resolve(town) : lookupPin(pn)).then((tw) => { if (!tw) return; if (!town) { const drop = (v: string) => v.split(/\s*,\s*/).filter((q) => ![tw.city.toLowerCase(), tw.state.toLowerCase()].includes(q.toLowerCase())).join(", "); setA({ ...next, city: tw.city, address: drop(next.address) || next.address, address2: drop(next.address2 ?? "") }); } if (!c || c.pin !== pn) (k === "pk" ? setFrom : setTo)({ ...tw, pin: pn }); });
+      s.say(l1 ? `Address filled from ${from}${lm ? ", with the landmark" : ""}. Check each box.` : pn ? `Only the pincode ${pn} was found in ${from}. Add the name, mobile and street.` : `Could not read an address from ${from}.`);
+      return !!(l1 || pn);
     };
     const fromShot = async (file?: File | null) => { if (!file) return; setShot({ at: k, pct: 0 }); try { const text = await shotText(file, process.env.NEXT_PUBLIC_BASE_PATH ?? "", (pct) => setShot({ at: k, pct })); smart(text, "the screenshot"); } catch { s.say("That picture could not be read. Try a clearer screenshot."); } setShot(null); };
     const tabs: [string, string, number][] = [["city", c ? `In ${c.city}` : "This city", counts.city], ["cust", "This customer", counts.cust]];
@@ -400,10 +423,19 @@ export default function QuickBook() {
         {active && isNew && <div className="nb-grid form">
           <div className={pend[k] ? "wide nb-formhead inv" : "wide nb-formhead"}><b>{pend[k] ? `New address from invoice · ${invCo[k]}` : "New address"}</b>{pend[k] && <small>Not in saved addresses. Check each field, then verify and save.</small>}<button type="button" onClick={() => { setNew(false); setPend({ ...pend, [k]: false }); setA({ ...noAddr, pin: c?.pin ?? "", city: c?.city ?? "" }); }}>‹ Saved addresses</button></div>
           <div className="nb-quick">
-            {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span />Same as customer<small>{cName} · {cPhone}</small></label>}
+            <div className="qh"><b>Fill it in one step</b><small>Use any one. Every box stays editable.</small></div>
+            {cust && <label className="tog"><input type="checkbox" checked={same} onChange={(e) => setA({ ...a, name: e.target.checked ? cName : "", phone: e.target.checked ? cPhone : "" })} /><span /><em>Same as customer<small>{cName} · {cPhone}</small></em></label>}
             <div className={shot?.at === k ? "nb-shot busy" : "nb-shot"}><input className="paste" value="" readOnly={shot?.at === k} onChange={() => {}} onPaste={(e) => { e.preventDefault(); const img = pastedImage(e.clipboardData); if (img) fromShot(img); else smart(e.clipboardData.getData("text")); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); fromShot(pastedImage(e.dataTransfer)); }}
               placeholder={shot?.at === k ? `Reading the screenshot… ${shot.pct}%` : "Paste address text or a WhatsApp screenshot here (Ctrl+V)"} aria-label="Paste an address or a screenshot of it to fill the form" />
+              <button type="button" className="pb" disabled={!!shot} title="Paste the copied address or screenshot" onClick={async () => {
+                try {
+                  const items = navigator.clipboard.read ? await navigator.clipboard.read() : [];
+                  for (const it of items) { const ty = it.types.find((q) => q.startsWith("image/")); if (ty) return fromShot(new File([await it.getType(ty)], "pasted.png", { type: ty })); }
+                  const txt = await navigator.clipboard.readText(); if (txt.trim()) smart(txt); else s.say("Nothing is copied yet. Copy the address first, then tap Paste.");
+                } catch { s.say("Press and hold the box, then tap Paste."); }
+              }}><ClipboardPaste size={15} />Paste</button>
               <label className="up" title="Choose a screenshot or photo of the address"><input type="file" accept="image/*" hidden disabled={!!shot} onChange={(e) => { fromShot(e.target.files?.[0]); e.target.value = ""; }} /><ImageUp size={15} />Upload screenshot</label></div>
+            <small className="qn">Copy the address from WhatsApp and paste it, or upload its screenshot. Name, mobile, landmark, pincode and city go into their own boxes, cleaned of extra marks.</small>
           </div>
           <label>Full name<input autoFocus value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} placeholder="Contact person" /></label>
           <label>Mobile number<input value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} inputMode="numeric" placeholder="10-digit mobile" /></label>
