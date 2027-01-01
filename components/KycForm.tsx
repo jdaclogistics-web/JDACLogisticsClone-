@@ -10,7 +10,7 @@ import { kycRows, kycCode } from "@/lib/desk";
 // The terms below are a plain-language draft. They MUST be reviewed by JDAC's lawyer before going live.
 const IDS: [string, string, RegExp, string][] = [
   ["Aadhaar card", "12 digits", /^\d{12}$/, "numeric"], ["Driving licence", "As printed on the licence", /^[A-Z0-9 -]{8,20}$/i, "text"],
-  ["PAN card", "10 characters, e.g. ABCDE1234F", /^[A-Z]{5}\d{4}[A-Z]$/i, "text"], ["GSTIN", "15 characters", /^[0-9A-Z]{15}$/i, "text"], ["Voter ID", "As printed on the card", /^[A-Z0-9]{8,12}$/i, "text"],
+  ["PAN card", "10 characters, e.g. ABCDE1234F", /^[A-Z]{5}\d{4}[A-Z]$/i, "text"], ["Voter ID", "As printed on the card", /^[A-Z0-9]{8,12}$/i, "text"],
 ];
 const TERMS: [string, string][] = [
   ["JDAC is a booking platform only", "JDAC Logistics is an aggregator. It owns no vehicles or warehouses for carriage. JDAC and its franchise act only as your booking agent: they take your booking and arrange the pickup with the transporter you choose. The contract of carriage is between you and that transporter."],
@@ -24,10 +24,10 @@ const TERMS: [string, string][] = [
 export default function KycForm() {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const [who, setWho] = useState<{ name: string; mobile: string } | null>(null), [ready, setReady] = useState(false);
-  const [id, setId] = useState(0), [num, setNum] = useState(""), [file, setFile] = useState(""), [agree, setAgree] = useState(false), [sent, setSent] = useState(false), [otp, setOtp] = useState(""), [err, setErr] = useState(""), [done, setDone] = useState(false);
+  const [id, setId] = useState(0), [num, setNum] = useState(""), [file, setFile] = useState(""), [agree, setAgree] = useState(false), [sent, setSent] = useState(false), [otp, setOtp] = useState(""), [err, setErr] = useState(""), [done, setDone] = useState(false), [kind, setKind] = useState<"Individual" | "Company">("Individual"), [gst, setGst] = useState(""), [gstFile, setGstFile] = useState("");
   useEffect(() => { const c = new URLSearchParams(window.location.search).get("c") ?? ""; const r = kycRows.find((x) => kycCode(x.c.mobile) === c); if (r) setWho({ name: r.c.company, mobile: r.c.mobile }); else if (c) setWho({ name: "", mobile: "" }); setReady(true); }, []);
   const mask = (m: string) => (m ? "+91 ••••• ••" + m.slice(-3) : "your registered mobile");
-  const check = () => (!IDS[id][2].test(num.trim().replace(/\s/g, "")) ? `Enter a valid ${IDS[id][0]} number.` : !file ? "Upload a clear photo or PDF of the ID." : !agree ? "Please read and accept the terms." : "");
+  const check = () => (kind === "Company" && !/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(gst.trim()) ? "Enter the company's 15-character GSTIN." : kind === "Company" && !gstFile ? "Upload the GST certificate. It is compulsory for a company." : !IDS[id][2].test(num.trim().replace(/\s/g, "")) ? `Enter a valid ${IDS[id][0]} number.` : !file ? "Upload a clear photo or PDF of the ID." : !agree ? "Please read and accept the terms." : "");
   const send = () => { const e = check(); setErr(e); if (!e) setSent(true); };
   const submit = () => { if (otp !== "123456") return setErr("That OTP is not right. In this sample the OTP is 123456."); setErr(""); setDone(true); };
   return (
@@ -36,7 +36,13 @@ export default function KycForm() {
       <header><img src={base + "/logo.png"} alt={brand.full} width={150} height={29} /><span>Customer KYC</span></header>
       <main>
         {!ready ? null : !who ? <p className="msg bad">This KYC link is not valid. Please ask your JDAC franchise to send it again.</p> : done ? <section className="ok"><i><Check size={26} strokeWidth={3} /></i><h1>KYC submitted</h1><p>Thank you{who.name ? ", " + who.name : ""}. Your ID will be checked and your JDAC franchise will be informed. You do not need to do anything else.</p></section> : <section>
-          <div><h1>Complete your KYC</h1><p>{who.name ? <><b>{who.name}</b> · </> : null}One ID is enough. It takes about a minute and is needed only once.</p></div>
+          <div><h1>Complete your KYC</h1><p>{who.name ? <><b>{who.name}</b> · </> : null}{kind === "Company" ? "GST certificate and one ID of the owner." : "One ID is enough."} It takes about a minute and is needed only once.</p></div>
+          <div className="kf-kind" role="group" aria-label="Who is booking">{(["Individual", "Company"] as const).map((k) => <button type="button" key={k} className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => { setKind(k); setErr(""); }}><b>{k}</b><small>{k === "Individual" ? "Any one ID" : "GST certificate + one ID"}</small></button>)}</div>
+          {kind === "Company" && <>
+            <label>Company GSTIN <i className="req">compulsory</i><input value={gst} autoComplete="off" placeholder="15 characters, e.g. 27ABCDE1234F1Z5" onChange={(e) => setGst(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15))} /></label>
+            <label className={gstFile ? "up has" : "up"}><input type="file" accept="image/*,application/pdf" hidden onChange={(e) => setGstFile(e.target.files?.[0]?.name ?? "")} />{gstFile ? <Check size={18} /> : <FileUp size={18} />}<span><b>{gstFile ? "GST certificate attached" : "Upload GST certificate"}</b><small>{gstFile || "Photo or PDF of the registration certificate"}</small></span></label>
+            <p className="kf-sub">ID of the owner or authorised person</p>
+          </>}
           <div className="kf-ids" role="group" aria-label="Choose one ID">{IDS.map((x, i) => <button type="button" key={x[0]} className={id === i ? "on" : ""} aria-pressed={id === i} onClick={() => { setId(i); setNum(""); setErr(""); }}>{x[0]}</button>)}</div>
           <label>{IDS[id][0]} number<input value={num} inputMode={IDS[id][3] === "numeric" ? "numeric" : "text"} autoComplete="off" placeholder={IDS[id][1]} onChange={(e) => setNum(id === 0 ? e.target.value.replace(/\D/g, "").slice(0, 12) : e.target.value.toUpperCase().slice(0, 20))} /></label>
           <label className={file ? "up has" : "up"}><input type="file" accept="image/*,application/pdf" hidden onChange={(e) => setFile(e.target.files?.[0]?.name ?? "")} />{file ? <Check size={18} /> : <FileUp size={18} />}<span><b>{file ? "ID attached" : `Upload ${IDS[id][0]}`}</b><small>{file || "Clear photo or PDF · front side is enough"}</small></span></label>

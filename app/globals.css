@@ -1344,3 +1344,7 @@ main { padding-top: 18px; } .bar { height: 60px; }
 .nb-rev li:nth-child(4), .nb-rev li:nth-child(5) { grid-column: auto; } .nb-rev li:nth-child(6) { grid-column: 1 / -1; border-right: 0; }
 .nb .nb-edit input[type=range] { border: 0 !important; background: transparent !important; padding: 0 !important; box-shadow: none !important; }
 @media (max-width: 640px) { .nb-goods button { min-height: 34px; font-size: 13px; padding: 3px 10px; } }
+
+/* Customer KYC: individual or company */
+.kf-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .kf-kind button { display: grid; gap: 1px; padding: 10px 12px; text-align: left; border: 1.5px solid #cfd8ee; border-radius: 12px; background: #fff; cursor: pointer; } .kf-kind button b { font: 800 14px var(--head); color: #0f1f4d; } .kf-kind button small { font-size: 11.5px; color: #5b6785; }
+.kf-kind button.on { border-color: #23408e; background: #f0f4fd; box-shadow: 0 0 0 3px #23408e1a; } .kf label .req { font: 700 10.5px var(--head); font-style: normal; color: #c2410c; margin-left: 6px; text-transform: uppercase; letter-spacing: .04em; } .kf .kf-sub { margin: 4px 0 -4px !important; font: 800 12.5px var(--head) !important; color: #0f1f4d !important; }
